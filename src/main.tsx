@@ -1,0 +1,143 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { createRoot } from 'react-dom/client'
+import type { Added, Show } from './types'
+import { MIDNIGHT, fmt, hasLocalZone, nowMin, toMin } from './time'
+import { parseLink, sourceKey } from './links'
+import { Tile, type Phase } from './Tile'
+import { Timetable } from './Timetable'
+import './style.css'
+
+const TEST = new URLSearchParams(location.search).has('test')
+const LEAD = 5 // 開演前幾分鐘就先接上直播
+const load = (): Added[] => { try { return JSON.parse(localStorage.getItem('added') ?? '[]') } catch { return [] } }
+
+function phaseOf(s: Show, min: number): Phase {
+  // 官方時間常常拖延，結束後多留 20 分鐘。
+  return min < toMin(s.start) - LEAD ? 'soon' : min > toMin(s.end) + 20 ? 'ended' : 'live'
+}
+
+function App() {
+  const [data, setData] = useState<Show[] | null>(null)
+  const [failed, setFailed] = useState(false)
+  const [now, setNow] = useState(Date.now())
+  const [started, setStarted] = useState(false)
+  const [focusId, setFocusId] = useState<string | null>(decodeURIComponent(location.hash.slice(1)) || null)
+  const [view, setView] = useState<'wall' | 'table'>('wall')
+  const [local, setLocal] = useState(false)
+  const [added, setAdded] = useState<Added[]>(load)
+  const dialog = useRef<HTMLDialogElement>(null)
+
+  // 直播連結可能臨時更換，所以每 2 分鐘重讀一次，不用重新整理頁面。
+  useEffect(() => {
+    const get = () => fetch(`./shows.json?t=${Math.floor(Date.now() / 60e3)}`).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json() })
+      .then((d) => { setData((old) => (JSON.stringify(old) === JSON.stringify(d.shows) ? old : d.shows)); setFailed(false) }, () => setFailed(true))
+    get()
+    const a = setInterval(get, 120e3), b = setInterval(() => setNow(Date.now()), 1000)
+    return () => { clearInterval(a); clearInterval(b) }
+  }, [])
+  useEffect(() => localStorage.setItem('added', JSON.stringify(added)), [added])
+  useEffect(() => { history.replaceState(null, '', focusId ? `#${encodeURIComponent(focusId)}` : location.pathname + location.search) }, [focusId])
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !dialog.current?.open) setFocusId(null) }
+    addEventListener('keydown', k)
+    return () => removeEventListener('keydown', k)
+  }, [])
+
+  const min = nowMin(now)
+  const shows = useMemo(() => {
+    const base = (data ?? []).map((s) => {
+      const mine = added.filter((a) => a.showId === s.id).map((a) => a.source)
+      return mine.length ? { ...s, sources: [...mine, ...s.sources.filter((x) => !mine.some((m) => sourceKey(m) === sourceKey(x)))] } : s
+    })
+    const extra: Show[] = added.filter((a) => !a.showId).map((a) => ({ id: a.key, city: a.name || '自己加的直播', title: a.name || '自己加的直播', place: '', start: '00:00', end: '48:00', sources: [a.source], acts: [] }))
+    return [...base, ...extra]
+  }, [data, added])
+
+  const rank = { live: 0, soon: 1, ended: 2 }
+  const sorted = shows.map((s, i) => ({ s, i, p: phaseOf(s, min) }))
+    .sort((a, b) => rank[a.p] - rank[b.p] || (a.p === 'live' ? Number(!a.s.sources.length) - Number(!b.s.sources.length) : 0) || (a.p === 'soon' ? toMin(a.s.start) - toMin(b.s.start) : 0) || a.i - b.i)
+  const order = new Map(sorted.map(({ s }, i) => [s.id, i]))
+  const liveCount = sorted.filter((x) => x.p === 'live' && x.s.sources.length).length
+  const focus = focusId && shows.some((s) => s.id === focusId) ? focusId : null
+
+  const pick = (id: string) => { setFocusId(id); setView('wall'); setStarted(true); scrollTo({ top: 0, behavior: 'smooth' }) }
+  const left = Math.max(0, Math.floor((MIDNIGHT - now) / 1000))
+  const clock = left > 0 ? [left / 3600, (left / 60) % 60, left % 60].map((v) => String(Math.floor(v)).padStart(2, '0')).join(':') : '新年快樂'
+
+  return (
+    <>
+      <header>
+        <h1>2027 台灣跨年同時看</h1>
+        <p className="count"><b>{clock}</b><span>{left > 0 ? '距離台灣跨年' : '2027'}</span></p>
+        <nav>
+          <button aria-pressed={view === 'wall'} onClick={() => setView('wall')}>多畫面</button>
+          <button aria-pressed={view === 'table'} onClick={() => setView('table')}>節目表</button>
+          <button onClick={() => dialog.current!.showModal()}>加直播</button>
+          {hasLocalZone && <button aria-pressed={local} onClick={() => setLocal(!local)}>{local ? '你的時間' : '台灣時間'} {fmt(min, local)}</button>}
+        </nav>
+      </header>
+
+      {failed && !data && <p className="msg">讀不到直播清單，請重新整理頁面。</p>}
+      {data && !started && view === 'wall' && (
+        <div className="start">
+          <button onClick={() => setStarted(true)}>{liveCount ? `開始播放 ${liveCount} 場直播` : '開播時自動播放'}</button>
+          <p>{liveCount ? '全部先靜音播放，點哪一場就放大哪一場，並打開聲音。' : `最早的直播 ${fmt(Math.min(...shows.map((s) => toMin(s.start))), local)} 開始。按下後把頁面開著，開播就會自己接上。`}</p>
+        </div>
+      )}
+
+      {view === 'table' && data && <Timetable shows={shows.filter((s) => s.start !== '00:00')} min={min} local={local} focusId={focus} onPick={pick} />}
+
+      <main className={`wall ${focus ? 'has-focus' : ''} ${view}`} style={{ ['--n' as string]: shows.length }}>
+        {shows.map((s) => (
+          <Tile key={s.id} show={s} min={min} phase={phaseOf(s, min)} started={started} focused={focus === s.id} hidden={view === 'table'} order={order.get(s.id)!}
+            local={local} test={TEST} onFocus={() => (focus === s.id ? setFocusId(null) : pick(s.id))}
+            onRemove={added.some((a) => a.key === s.id) ? () => setAdded(added.filter((a) => a.key !== s.id)) : undefined} />
+        ))}
+        {focus && view === 'wall' && <button className="back" onClick={() => setFocusId(null)}>回到全部畫面</button>}
+      </main>
+
+      <footer>
+        <p>非官方整理。影片都由各主辦單位或電視台的 YouTube、Facebook 直接播放。「左右」和「約」的演出時間是推估，以現場為準。</p>
+        <p>基隆、六福村、彰化市、清境、西螺、屏東市、里港、澎湖今晚也有跨年活動，但沒有找到官方網路直播。</p>
+      </footer>
+
+      <AddDialog refEl={dialog} shows={data ?? []} added={added} onAdd={(a) => { setAdded([...added.filter((x) => !(a.showId && x.showId === a.showId)), a]); pick(a.showId ?? a.key) }}
+        onRemove={(k) => setAdded(added.filter((a) => a.key !== k))} />
+    </>
+  )
+}
+
+function AddDialog({ refEl, shows, added, onAdd, onRemove }: { refEl: React.RefObject<HTMLDialogElement | null>; shows: Show[]; added: Added[]; onAdd: (a: Added) => void; onRemove: (k: string) => void }) {
+  const [url, setUrl] = useState('')
+  const [target, setTarget] = useState('')
+  const [name, setName] = useState('')
+  const [err, setErr] = useState('')
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault()
+    const source = parseLink(url)
+    if (!source) { setErr('看不懂這個連結。請貼單一直播影片的網址，不是頻道或粉專首頁。fb.watch 短網址請先打開，再複製完整網址。'); return }
+    onAdd({ key: `add-${Date.now()}`, showId: target || undefined, name: name.trim() || undefined, source })
+    setUrl(''); setName(''); setErr(''); refEl.current!.close()
+  }
+  return (
+    <dialog ref={refEl} aria-labelledby="add-t">
+      <form onSubmit={submit}>
+        <h2 id="add-t">加直播</h2>
+        <label>YouTube 或 Facebook 直播網址<input value={url} onChange={(e) => setUrl(e.target.value)} required placeholder="https://" inputMode="url" autoComplete="off" /></label>
+        <label>放到哪個畫面
+          <select value={target} onChange={(e) => setTarget(e.target.value)}>
+            <option value="">新的畫面</option>
+            {shows.map((s) => <option key={s.id} value={s.id}>{s.city}{s.sources.length ? '' : '（還沒有直播）'}</option>)}
+          </select>
+        </label>
+        {!target && <label>名稱<input value={name} onChange={(e) => setName(e.target.value)} placeholder="例如 屏東市" /></label>}
+        {err && <p className="err" role="alert">{err}</p>}
+        <div className="acts"><button type="button" onClick={() => refEl.current!.close()}>取消</button><button className="go">加入</button></div>
+        {added.length > 0 && <ul>{added.map((a) => <li key={a.key}>{a.name || shows.find((s) => s.id === a.showId)?.city || '自己加的直播'}・{a.source.label}<button type="button" onClick={() => onRemove(a.key)}>移除</button></li>)}</ul>}
+        <small>只存在這個瀏覽器裡，別人不會看到。</small>
+      </form>
+    </dialog>
+  )
+}
+
+createRoot(document.getElementById('root')!).render(<App />)
