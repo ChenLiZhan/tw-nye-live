@@ -32,6 +32,14 @@ export function Tile({ show, min, phase, started, focused, hidden, order, local,
   const error = key !== undefined ? errors[key] : undefined
   useEffect(() => { setState(-1); setTitle('') }, [key])
 
+  // 直播剛開或剛斷線時的錯誤常常是暫時的，每分鐘清掉重試一次。
+  const failed = Object.keys(errors).length > 0
+  useEffect(() => {
+    if (!failed || phase !== 'live') return
+    const t = setTimeout(() => setErrors({}), 60e3)
+    return () => clearTimeout(t)
+  }, [failed, phase, errors])
+
   // Facebook 的嵌入沒有音量控制，縮回去時重新載入就會回到靜音。
   const wasFocused = useRef(focused)
   useEffect(() => { if (wasFocused.current && !focused) setFbRun((n) => n + 1); wasFocused.current = focused }, [focused])
