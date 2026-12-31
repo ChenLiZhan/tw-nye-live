@@ -44,7 +44,7 @@ function App() {
   useEffect(() => localStorage.setItem('added', JSON.stringify(added)), [added])
   useEffect(() => { history.replaceState(null, '', focusId ? `#${encodeURIComponent(focusId)}` : location.pathname + location.search) }, [focusId])
   useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !dialog.current?.open) setFocusId(null) }
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !dialog.current?.open && !document.fullscreenElement) setFocusId(null) }
     addEventListener('keydown', k)
     return () => removeEventListener('keydown', k)
   }, [])
@@ -70,32 +70,35 @@ function App() {
   const left = Math.max(0, Math.floor((MIDNIGHT - now) / 1000))
   const clock = left > 0 ? [left / 3600, (left / 60) % 60, left % 60].map((v) => String(Math.floor(v)).padStart(2, '0')).join(':') : '新年快樂'
 
+  const withVideo = shows.filter((s) => s.sources.length || s.id === focus)
+  const without = shows.filter((s) => !s.sources.length)
+
   return (
     <>
       <header>
-        <h1>2027 台灣跨年同時看</h1>
-        <p className="count"><b>{clock}</b><span>{left > 0 ? '距離台灣跨年' : '2027'}</span></p>
+        <h1>2027 台灣跨年直播</h1>
+        <p className="count">{left > 0 ? <>距離跨年 <b>{clock}</b></> : clock}</p>
         <nav>
           <button aria-pressed={view === 'wall'} onClick={() => setView('wall')}>多畫面</button>
           <button aria-pressed={view === 'table'} onClick={() => setView('table')}>節目表</button>
           <button onClick={() => dialog.current!.showModal()}>加直播</button>
-          {hasLocalZone && <button aria-pressed={local} onClick={() => setLocal(!local)}>{local ? '你的時間' : '台灣時間'} {fmt(min, local)}</button>}
+          {hasLocalZone && <button onClick={() => setLocal(!local)} title="切換顯示時區">{local ? '當地時間' : '台灣時間'} {fmt(min, local)}</button>}
         </nav>
       </header>
 
       {TEST !== null && <p className="msg">sync: {sync}</p>}
       {!started && view === 'wall' && (
         <div className="start">
-          <button onClick={() => setStarted(true)}>{liveCount ? `開始播放 ${liveCount} 場直播` : '開播時自動播放'}</button>
-          <p>{liveCount ? '全部先靜音播放，點哪一場就放大哪一場，並打開聲音。' : `最早的直播 ${fmt(Math.min(...shows.map((s) => toMin(s.start))), local)} 開始。按下後把頁面開著，開播就會自己接上。`}</p>
+          <button onClick={() => setStarted(true)}>{liveCount ? `播放 ${liveCount} 場直播` : '開播後自動播放'}</button>
+          <p>{liveCount ? '先靜音播放，點畫面會放大並打開聲音。' : `第一場 ${fmt(Math.min(...shows.filter((s) => s.sources.length).map((s) => toMin(s.start))), local)} 開始。按下後把頁面開著就好。`}</p>
         </div>
       )}
 
       {view === 'table' && <Timetable shows={shows.filter((s) => s.start !== '00:00')} min={min} local={local} focusId={focus} onPick={pick} />}
-      {view === 'table' && <p className="legend">左緣有虛線的演出時間是推估，現場可能提早或延後。點任何一格就放大那一場。</p>}
+      {view === 'table' && <p className="legend">左邊是虛線的，時間是推估，現場可能提早或延後。</p>}
 
-      <main className={`wall ${focus ? 'has-focus' : ''} ${view}`} style={{ ['--n' as string]: shows.length }}>
-        {shows.map((s) => (
+      <main className={`wall ${focus ? 'has-focus' : ''} ${view}`} style={{ ['--n' as string]: withVideo.length }}>
+        {withVideo.map((s) => (
           <Tile key={s.id} show={s} min={min} phase={phaseOf(s, min)} started={started} focused={focus === s.id} hidden={view === 'table'} order={order.get(s.id)!}
             local={local} test={TEST} onFocus={() => (focus === s.id ? setFocusId(null) : pick(s.id))}
             onRemove={added.some((a) => a.key === s.id) ? () => setAdded(added.filter((a) => a.key !== s.id)) : undefined} />
@@ -103,8 +106,17 @@ function App() {
       </main>
 
       <footer>
-        <p>非官方整理。影片都由各主辦單位或電視台的 YouTube、Facebook 直接播放。「左右」和「約」的演出時間是推估，以現場為準。</p>
-        <p>基隆、六福村、彰化市、清境、西螺、屏東市、里港、澎湖今晚也有跨年活動，但沒有找到官方網路直播。</p>
+        {without.length > 0 && (
+          <section>
+            <h2>還沒有直播畫面</h2>
+            <ul>{without.map((s) => (
+              <li key={s.id}><b>{s.city}</b> <time>{fmt(toMin(s.start), local)}</time> {s.official && <a href={s.official.url} target="_blank" rel="noopener">{s.official.label}</a>}</li>
+            ))}</ul>
+            <p>拿到直播網址後，按上面的「加直播」就能放進來。</p>
+          </section>
+        )}
+        <p>基隆、六福村、彰化市、清境、西螺、屏東市、里港、澎湖也有跨年活動，沒有找到官方網路直播。</p>
+        <p>非官方整理，影片由各主辦單位和電視台的 YouTube、Facebook 播放。標「約」或「左右」的演出時間是推估。</p>
       </footer>
 
       <AddDialog refEl={dialog} shows={data} added={added} onAdd={(a) => { setAdded([...added.filter((x) => !(a.showId && x.showId === a.showId)), a]); pick(a.showId ?? a.key) }}

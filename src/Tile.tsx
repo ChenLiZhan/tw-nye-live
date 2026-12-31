@@ -9,20 +9,22 @@ type Props = {
   show: Show; min: number; phase: Phase; started: boolean; focused: boolean; hidden: boolean; order: number
   local: boolean; test: string | null; onFocus: () => void; onRemove?: () => void
 }
-const ERR: Record<number, string> = { 2: '影片連結無效', 5: '播放器出錯', 100: '影片已移除或設為私人', 101: '這個頻道不開放嵌入', 150: '這個頻道不開放嵌入或限制地區', 153: '瀏覽器沒有送出來源資訊' }
+const ERR: Record<number, string> = { 2: '影片連結無效', 5: '播放器出錯', 100: '影片已移除或設為私人', 101: '這個頻道不開放嵌入', 150: '這個頻道不開放嵌入，或限制地區', 153: '瀏覽器沒有送出來源資訊' }
 
 export function Tile({ show, min, phase, started, focused, hidden, order, local, test, onFocus, onRemove }: Props) {
   const el = useRef<HTMLElement>(null)
+  const screen = useRef<HTMLDivElement>(null)
   const [visible, setVisible] = useState(false)
   const [picked, setPicked] = useState<string | null>(() => (test === 'alt' && show.sources[1] ? sourceKey(show.sources[1]) : null))
   const [errors, setErrors] = useState<Record<string, number>>({})
   const [state, setState] = useState(-1)
   const [title, setTitle] = useState('')
   const [fbRun, setFbRun] = useState(0)
+  const [filled, setFilled] = useState(false) // 不支援全螢幕 API 的瀏覽器（iPhone）改成鋪滿視窗
 
   useEffect(() => {
     const io = new IntersectionObserver(([e]) => setVisible(e.isIntersecting && e.intersectionRatio >= 0.5), { threshold: [0, 0.5, 0.75] })
-    io.observe(el.current!)
+    io.observe(screen.current!)
     return () => io.disconnect()
   }, [])
 
@@ -42,7 +44,25 @@ export function Tile({ show, min, phase, started, focused, hidden, order, local,
 
   // Facebook 的嵌入沒有音量控制，縮回去時重新載入就會回到靜音。
   const wasFocused = useRef(focused)
-  useEffect(() => { if (wasFocused.current && !focused) setFbRun((n) => n + 1); wasFocused.current = focused }, [focused])
+  useEffect(() => {
+    if (wasFocused.current && !focused) { setFbRun((n) => n + 1); setFilled(false) }
+    wasFocused.current = focused
+  }, [focused])
+
+  const fullscreen = () => {
+    const s = screen.current!
+    if (document.fullscreenEnabled && s.requestFullscreen) s.requestFullscreen().catch(() => setFilled(true))
+    else setFilled(true)
+  }
+  useEffect(() => {
+    if (!focused) return
+    const k = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLElement && e.target.closest('input, select, dialog')) return
+      if (e.key === 'f' && !e.metaKey && !e.ctrlKey) { if (document.fullscreenElement) document.exitFullscreen(); else fullscreen() }
+    }
+    addEventListener('keydown', k)
+    return () => removeEventListener('keydown', k)
+  }, [focused])
 
   const mount = started && !!source && error === undefined && (phase === 'live' || test !== null)
   const onEvent = (e: PlayerEvent) => {
@@ -54,17 +74,36 @@ export function Tile({ show, min, phase, started, focused, hidden, order, local,
   show.acts.forEach(([t], i) => { if (toMin(t) <= min) nowI = i })
   const now = phase !== 'live' || show.lineup ? undefined : show.acts[nowI]
   const next = phase === 'ended' ? undefined : phase === 'soon' ? show.acts.find(([t]) => toMin(t) >= toMin(show.start)) : show.acts[nowI + 1]
-  const playing = mount && state === 1
-  const badge = phase === 'ended' ? '已結束' : phase === 'soon' ? `${fmt(toMin(show.start), local)} 開始` : !source ? '等直播連結' : error !== undefined ? '無法嵌入' : playing ? '播放中' : mount && source?.type === 'fb' ? 'Facebook，放大後按播放' : mount && state === 3 ? '緩衝中' : started ? '等待訊號' : '直播時段'
+  // 正常播放時不佔字，只在需要解釋「為什麼沒畫面」時才說明。
+  const status = phase === 'ended' ? '已結束' : phase === 'soon' ? `${fmt(toMin(show.start), local)} 開始`
+    : !source ? '等直播連結' : error !== undefined ? '無法播放' : !mount || state === 1 ? ''
+    : source.type === 'fb' ? (focused ? '按播放鍵開始' : '放大後播放') : state === 3 ? '載入中' : '等訊號'
 
   return (
-    <article ref={el} className={`tile ${focused ? 'focused' : ''}`} hidden={hidden && !focused} data-phase={phase} style={{ order }}>
-      <div className="screen" onClick={() => !focused && onFocus()}>
+    <article ref={el} className={`tile${focused ? ' focused' : ''}${filled ? ' filled' : ''}`} hidden={hidden && !focused} data-phase={phase} style={{ order }}>
+      {focused && (
+        <div className="bar">
+          <h2>{show.city}<small>{show.title === show.city ? '' : show.title}</small></h2>
+          {sources.length > 1 && (
+            <div className="sources" role="group" aria-label="直播來源">
+              {sources.map((s) => (
+                <button key={sourceKey(s)} aria-pressed={sourceKey(s) === key}
+                  onClick={() => { setPicked(sourceKey(s)); setErrors(({ [sourceKey(s)]: _, ...rest }) => rest) }}>{s.label}</button>
+              ))}
+            </div>
+          )}
+          <div className="tools">
+            {filled ? <button onClick={() => setFilled(false)}>離開全螢幕</button> : source && <button className="full" onClick={fullscreen}>全螢幕</button>}
+            {!filled && <button onClick={onFocus}>縮回</button>}
+          </div>
+        </div>
+      )}
+      <div className="screen" ref={screen} onClick={() => !focused && onFocus()}>
         {mount ? (
           source.type === 'yt' ? (
             <YouTube id={source.id} visible={visible} audible={focused} onEvent={onEvent} />
           ) : (
-            <iframe key={fbRun} className="embed" title={show.city} allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share" allowFullScreen
+            <iframe key={fbRun} className="embed" title={show.city} allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share; fullscreen" allowFullScreen
               src={`https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(source.url)}&show_text=false&autoplay=true&mute=1`} />
           )
         ) : (
@@ -84,36 +123,20 @@ export function Tile({ show, min, phase, started, focused, hidden, order, local,
         )}
       </div>
 
-      <div className="umd">
-        <span className="tally" data-on={focused ? 'air' : playing ? 'live' : ''} />
-        <button className="city" onClick={onFocus} aria-pressed={focused}>{show.city}</button>
-        <span className="badge">{badge}</span>
-        {sources.length > 1 && (
-          <span className="sources">
-            {sources.map((s) => (
-              <button key={sourceKey(s)} aria-pressed={sourceKey(s) === key}
-                onClick={() => { setPicked(sourceKey(s)); setErrors(({ [sourceKey(s)]: _, ...rest }) => rest) }}>{s.label}</button>
-            ))}
-          </span>
-        )}
-        {focused && <button className="x" onClick={onFocus}>縮回</button>}
-        {onRemove && <button className="x" onClick={onRemove} aria-label={`移除 ${show.city}`}>移除</button>}
-      </div>
-      <p className="nownext">
-        {now && <span className="now">{now[1]}</span>}
-        {next && <span className="next">{fmt(toMin(next[0]), local)}{next[2] ? ' 左右' : ''} {next[1]}</span>}
-        {!now && (show.lineup || !next) && <span className="next">{show.lineup ?? (show.title === show.city ? '' : show.title)}</span>}
-      </p>
+      {!focused && (
+        <div className="cap">
+          <p><button className="city" onClick={onFocus}>{show.city}</button>{now && <b>{now[1]}</b>}{status && <span>{status}</span>}
+            {onRemove && <button className="remove" onClick={onRemove} aria-label={`移除 ${show.city}`}>移除</button>}</p>
+          <p className="next">{next ? `${fmt(toMin(next[0]), local)}${next[2] ? ' 左右' : ''} ${next[1]}` : show.lineup ?? ' '}</p>
+        </div>
+      )}
       {test !== null && <p className="debug">{key} state={state} err={String(error)} {title}</p>}
-
       {focused && (
         <div className="detail">
-          <h2>{show.title}<small>{show.place}</small></h2>
+          {status && <p>{status}</p>}
           {show.lineup && <p>{show.lineup}</p>}
           <ol>{show.acts.map((a, i) => (
-            <li key={a[0] + a[1]} data-now={phase !== 'ended' && i === nowI} data-past={i < nowI}>
-              <time>{a[2] ? '約 ' : ''}{fmt(toMin(a[0]), local)}</time>{a[1]}
-            </li>
+            <li key={a[0] + a[1]} data-now={!!now && i === nowI} data-past={i < nowI}><time>{a[2] ? '約 ' : ''}{fmt(toMin(a[0]), local)}</time>{a[1]}</li>
           ))}</ol>
           {source && <a href={sourceUrl(source)} target="_blank" rel="noopener">到 {source.label} 原頁面看</a>}
         </div>
