@@ -3,6 +3,7 @@
 // ?fake=stuck  第一次暫停後就卡在緩衝，要重新載入影片才會恢復
 // ?fake=dead   怎麼叫都不播
 // ?fake=block  打開聲音時被瀏覽器暫停
+// ?fake=freeze 第二次開聲音後卡在緩衝
 type Opts = { videoId: string; events: { onReady(): void; onStateChange(e: { data: number }): void } }
 const mode = new URLSearchParams(location.search).get('fake')
 const t0 = Date.now()
@@ -13,7 +14,7 @@ const lines: string[] = []
 
 class Player {
   id: string; o: Opts; state = -1; muted = true; vol = 100; stuck = mode === 'dead'; timer = 0; el: HTMLElement
-  born = Date.now()
+  born = Date.now(); unmutes = 0
   constructor(el: HTMLElement, o: Opts) {
     this.o = o; this.id = o.videoId
     this.el = document.createElement('div')
@@ -33,11 +34,10 @@ class Player {
   playVideo() { this.log('playVideo'); if (this.state !== 1) this.run() }
   pauseVideo() { this.log('pauseVideo'); clearTimeout(this.timer); if (mode === 'stuck') this.stuck = true; this.set(2) }
   loadVideoById(id: string) { this.log('loadVideoById'); this.id = id; this.stuck = mode === 'dead'; this.state = 9; this.run() }
-  seekTo(s: number) { this.log(`seekTo ${Math.round(s)}`) }
-  getDuration() { return 3600 + (Date.now() - this.born) / 1000 }
+  getCurrentTime() { return this.state === 1 ? (Date.now() - this.born) / 1000 : 0 }
   getPlayerState() { return this.state }
   mute() { this.log('mute'); this.muted = true; this.show() }
-  unMute() { this.log('unMute'); this.muted = false; this.show(); if (mode === 'block' && this.state === 1) this.set(2) }
+  unMute() { this.log('unMute'); this.muted = false; this.show(); if (mode === 'block' && this.state === 1) this.set(2); if (mode === 'freeze' && ++this.unmutes === 2) { this.stuck = true; this.set(3) } }
   isMuted() { return this.muted }
   setVolume(v: number) { this.vol = v; this.show() }
   getVolume() { return this.vol }

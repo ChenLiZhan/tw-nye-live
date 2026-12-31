@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Added, Show } from './types'
 import { DAY0, MIDNIGHT, fmt, hasLocalZone, nowMin, toMin } from './time'
@@ -21,6 +21,21 @@ const load = (): Added[] => { try { return JSON.parse(localStorage.getItem('adde
 function phaseOf(s: Show, min: number): Phase {
   // 官方時間常常拖延，結束後多留 20 分鐘。
   return min < toMin(s.start) - LEAD ? 'soon' : min > toMin(s.end) + 20 ? 'ended' : 'live'
+}
+
+/** 一個畫面壞掉時只換掉那一格，不讓整頁變黑。 */
+class Safe extends Component<{ city: string; order: number; children: ReactNode }, { broken: boolean }> {
+  state = { broken: false }
+  static getDerivedStateFromError() { return { broken: true } }
+  render() {
+    if (!this.state.broken) return this.props.children
+    return (
+      <article className="tile" style={{ order: this.props.order }}>
+        <div className="screen"><div className="poster nosignal"><div className="notice"><p>{this.props.city} 的畫面出錯了</p>
+          <button className="again" onClick={() => this.setState({ broken: false })}>重新載入</button></div></div></div>
+      </article>
+    )
+  }
 }
 
 function App() {
@@ -107,9 +122,11 @@ function App() {
 
       <main className={`wall ${focus ? 'has-focus' : ''} ${view}`} style={{ ['--n' as string]: withVideo.length }}>
         {withVideo.map((s) => (
-          <Tile key={s.id} show={s} min={min} phase={phaseOf(s, min)} started={started} focused={focus === s.id} hidden={view === 'table'} order={order.get(s.id)!}
-            local={local} test={TEST} onFocus={() => (focus === s.id ? back() : pick(s.id))} volume={volume} soundOk={soundOk} onVolume={(v) => { setSoundOk(true); setVolume(v) }}
+          <Safe key={s.id} city={s.city} order={order.get(s.id)!}>
+          <Tile show={s} min={min} phase={phaseOf(s, min)} started={started} focused={focus === s.id} hidden={view === 'table'} order={order.get(s.id)!}
+            local={local} test={TEST} onFocus={() => (focus === s.id ? back() : pick(s.id))} volume={volume} soundOk={soundOk} onBlocked={() => setSoundOk(false)} onVolume={(v) => { setSoundOk(true); setVolume(v) }}
             onRemove={added.some((a) => a.key === s.id) ? () => setAdded(added.filter((a) => a.key !== s.id)) : undefined} />
+          </Safe>
         ))}
       </main>
 
