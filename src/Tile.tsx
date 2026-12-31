@@ -74,6 +74,10 @@ export function Tile({ show, min, phase, started, focused, hidden, order, local,
   show.acts.forEach(([t], i) => { if (toMin(t) <= min) nowI = i })
   const now = phase !== 'live' || show.lineup ? undefined : show.acts[nowI]
   const next = phase === 'ended' ? undefined : phase === 'soon' ? show.acts.find(([t]) => toMin(t) >= toMin(show.start)) : show.acts[nowI + 1]
+  // KTV 歌詞的走字：名字隨著這一組的演出時間由左往右變色。
+  const until = toMin(show.acts[nowI + 1]?.[0] ?? show.end)
+  const sung = now ? { ['--p' as string]: `${Math.min(100, Math.max(0, ((min - toMin(now[0])) / (until - toMin(now[0]) || 1)) * 100)).toFixed(1)}%` } : undefined
+  const at = (a: [string, string, 1?]) => `${a[2] ? '約 ' : ''}${fmt(toMin(a[0]), local)}`
   // 正常播放時不佔字，只在需要解釋「為什麼沒畫面」時才說明。
   const status = phase === 'ended' ? '已結束' : phase === 'soon' ? `${fmt(toMin(show.start), local)} 開始`
     : !source ? '等直播連結' : error !== undefined ? '無法播放' : !mount || state === 1 ? ''
@@ -107,8 +111,8 @@ export function Tile({ show, min, phase, started, focused, hidden, order, local,
               src={`https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(source.url)}&show_text=false&autoplay=true&mute=1`} />
           )
         ) : (
-          <div className="poster">
-            {source?.type === 'yt' && <img src={`https://i.ytimg.com/vi/${source.id}/hqdefault.jpg`} alt="" loading="lazy" />}
+          <div className={`poster${!source || error !== undefined ? ' nosignal' : ''}`}>
+            {source?.type === 'yt' && error === undefined && <img src={`https://i.ytimg.com/vi/${source.id}/hqdefault.jpg`} alt="" loading="lazy" />}
             {(!source || error !== undefined) && (
               <div className="notice">
                 <p>{error !== undefined ? ERR[error] ?? `播放器錯誤 ${error}` : '還沒有可以嵌入的直播連結'}</p>
@@ -125,18 +129,18 @@ export function Tile({ show, min, phase, started, focused, hidden, order, local,
 
       {!focused && (
         <div className="cap">
-          <p><button className="city" onClick={onFocus}>{show.city}</button>{now && <b>{now[1]}</b>}{status && <span>{status}</span>}
+          <p><button className="city" onClick={onFocus}>{show.city}</button>{now && <b className="sung" style={sung}>{now[1]}</b>}{status && <span>{status}</span>}
             {onRemove && <button className="remove" onClick={onRemove} aria-label={`移除 ${show.city}`}>移除</button>}</p>
-          <p className="next">{next ? `${fmt(toMin(next[0]), local)}${next[2] ? ' 左右' : ''} ${next[1]}` : show.lineup ?? ' '}</p>
+          <p className="next">{next && !show.lineup ? `${at(next)} ${next[1]}` : show.lineup ?? ' '}</p>
         </div>
       )}
       {test !== null && <p className="debug">{key} state={state} err={String(error)} {title}</p>}
       {focused && (
         <div className="detail">
-          {status && <p>{status}</p>}
+          <p className="lyric">{now && <b className="sung" style={sung}>{now[1]}</b>}{status && <span>{status}</span>}{next && <span>{at(next)} {next[1]}</span>}</p>
           {show.lineup && <p>{show.lineup}</p>}
           <ol>{show.acts.map((a, i) => (
-            <li key={a[0] + a[1]} data-now={!!now && i === nowI} data-past={i < nowI}><time>{a[2] ? '約 ' : ''}{fmt(toMin(a[0]), local)}</time>{a[1]}</li>
+            <li key={a[0] + a[1]} data-now={!!now && i === nowI} data-past={i < nowI}><time>{at(a)}</time>{a[1]}</li>
           ))}</ol>
           {source && <a href={sourceUrl(source)} target="_blank" rel="noopener">到 {source.label} 原頁面看</a>}
         </div>

@@ -23,7 +23,7 @@ export function Timetable({ shows, min, local, focusId, onPick }: { shows: Show[
         const first = Math.min(toMin(s.start), starts[0] ?? Infinity)
         return (
           <div className="row" key={s.id} data-focus={s.id === focusId} style={{ width: `calc(var(--rail) + ${x(TO)}px)` }}>
-            <button className="rail" onClick={() => onPick(s.id)}>{s.city}</button>
+            <button className="rail" onClick={() => onPick(s.id)}>{s.city}{!s.lineup && s.acts.some((a) => a[2]) && <small>時間推估</small>}</button>
             <div className="lane">
               {!s.lineup && first < (starts[0] ?? end) && <button className="act blank" style={{ left: x(first), width: x(starts[0] ?? end) - x(first) - 2 }} onClick={() => onPick(s.id)}>{s.title}</button>}
               {s.lineup && <button className="act lineup" style={{ left: x(first), width: x(Math.min(TO, end)) - x(first) - 2 }} onClick={() => onPick(s.id)} title={s.lineup}><span>{s.lineup}<i>順序未公布</i></span></button>}
@@ -31,8 +31,8 @@ export function Timetable({ shows, min, local, focusId, onPick }: { shows: Show[
                 const to = Math.min(TO, starts[i + 1] ?? end)
                 const w = Math.max(18, x(to) - x(starts[i]) - 2)
                 return (
-                  <button key={a[0] + a[1]} className="act" data-now={min >= starts[i] && min < to} data-past={min >= to} data-approx={!!a[2]} data-narrow={w < 40}
-                    style={{ left: x(starts[i]), width: w }}
+                  <button key={a[0] + a[1]} className="act" data-now={min >= starts[i] && min < to} data-past={min >= to} data-narrow={w < 40}
+                    style={{ left: x(starts[i]), width: w, ['--p' as string]: `${((min - starts[i]) / (to - starts[i])) * 100}%` }}
                     title={`${a[2] ? '約 ' : ''}${fmt(starts[i], local)} ${a[1]}`} onClick={() => onPick(s.id)}>{w < 40 ? a[1].slice(0, 2) : a[1]}</button>
                 )
               })}

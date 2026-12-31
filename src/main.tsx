@@ -95,7 +95,6 @@ function App() {
       )}
 
       {view === 'table' && <Timetable shows={shows.filter((s) => s.start !== '00:00')} min={min} local={local} focusId={focus} onPick={pick} />}
-      {view === 'table' && <p className="legend">左邊是虛線的，時間是推估，現場可能提早或延後。</p>}
 
       <main className={`wall ${focus ? 'has-focus' : ''} ${view}`} style={{ ['--n' as string]: withVideo.length }}>
         {withVideo.map((s) => (
@@ -116,7 +115,7 @@ function App() {
           </section>
         )}
         <p>基隆、六福村、彰化市、清境、西螺、屏東市、里港、澎湖也有跨年活動，沒有找到官方網路直播。</p>
-        <p>非官方整理，影片由各主辦單位和電視台的 YouTube、Facebook 播放。標「約」或「左右」的演出時間是推估。</p>
+        <p>非官方整理，影片由各主辦單位和電視台的 YouTube、Facebook 播放。標「約」或「時間推估」的演出可能提早或延後。</p>
       </footer>
 
       <AddDialog refEl={dialog} shows={data} added={added} onAdd={(a) => { setAdded([...added.filter((x) => !(a.showId && x.showId === a.showId)), a]); pick(a.showId ?? a.key) }}
