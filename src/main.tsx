@@ -7,6 +7,7 @@ import { Tile, type Phase } from './Tile'
 import { Timetable } from './Timetable'
 import bundled from './shows.json'
 import './style.css'
+import { loadVolume, saveVolume } from './volume'
 
 // 測試用：?test 立刻載入所有播放器並顯示狀態（?test=alt 用備用來源），?at=21:15 模擬台灣時間。
 const params = new URLSearchParams(location.search)
@@ -31,7 +32,12 @@ function App() {
   const [view, setView] = useState<'wall' | 'table'>('wall')
   const [local, setLocal] = useState(false)
   const [added, setAdded] = useState<Added[]>(load)
+  const [volume, setVolume] = useState(loadVolume)
+  const wallY = useRef(0)
   const dialog = useRef<HTMLDialogElement>(null)
+
+  // 回到多畫面時，回到剛才捲到的位置。
+  const back = () => { setFocusId(null); requestAnimationFrame(() => scrollTo({ top: wallY.current })) }
 
   // 直播連結可能臨時更換，所以每 2 分鐘重讀一次，不用重新整理頁面。
   useEffect(() => {
@@ -44,11 +50,12 @@ function App() {
   useEffect(() => localStorage.setItem('added', JSON.stringify(added)), [added])
   useEffect(() => { history.replaceState(null, '', focusId ? `#${encodeURIComponent(focusId)}` : location.pathname + location.search) }, [focusId])
   useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !dialog.current?.open && !document.fullscreenElement) setFocusId(null) }
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !dialog.current?.open && !document.fullscreenElement) back() }
     addEventListener('keydown', k)
     return () => removeEventListener('keydown', k)
   }, [])
 
+  useEffect(() => saveVolume(volume), [volume])
   const min = nowMin(now)
   const shows = useMemo(() => {
     const base = data.map((s) => {
@@ -66,7 +73,7 @@ function App() {
   const liveCount = sorted.filter((x) => x.p === 'live' && x.s.sources.length).length
   const focus = focusId && shows.some((s) => s.id === focusId) ? focusId : null
 
-  const pick = (id: string) => { setFocusId(id); setView('wall'); setStarted(true); scrollTo({ top: 0, behavior: 'smooth' }) }
+  const pick = (id: string) => { if (!focus) wallY.current = view === 'wall' ? scrollY : 0; setFocusId(id); setView('wall'); setStarted(true); scrollTo({ top: 0, behavior: 'smooth' }) }
   const left = Math.max(0, Math.floor((MIDNIGHT - now) / 1000))
   const clock = left > 0 ? [left / 3600, (left / 60) % 60, left % 60].map((v) => String(Math.floor(v)).padStart(2, '0')).join(':') : '新年快樂'
 
@@ -99,7 +106,7 @@ function App() {
       <main className={`wall ${focus ? 'has-focus' : ''} ${view}`} style={{ ['--n' as string]: withVideo.length }}>
         {withVideo.map((s) => (
           <Tile key={s.id} show={s} min={min} phase={phaseOf(s, min)} started={started} focused={focus === s.id} hidden={view === 'table'} order={order.get(s.id)!}
-            local={local} test={TEST} onFocus={() => (focus === s.id ? setFocusId(null) : pick(s.id))}
+            local={local} test={TEST} onFocus={() => (focus === s.id ? back() : pick(s.id))} volume={volume} onVolume={setVolume}
             onRemove={added.some((a) => a.key === s.id) ? () => setAdded(added.filter((a) => a.key !== s.id)) : undefined} />
         ))}
       </main>

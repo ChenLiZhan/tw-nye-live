@@ -3,17 +3,22 @@ import type { Show } from './types'
 import { sourceKey, sourceUrl } from './links'
 import { fmt, toMin } from './time'
 import { YouTube, type PlayerEvent } from './YouTube'
+import { Icon } from './Icon'
+import { Poster } from './Poster'
+import { canSetLevel, type Volume } from './volume'
 
 export type Phase = 'live' | 'soon' | 'ended'
 type Props = {
   show: Show; min: number; phase: Phase; started: boolean; focused: boolean; hidden: boolean; order: number
-  local: boolean; test: string | null; onFocus: () => void; onRemove?: () => void
+  local: boolean; test: string | null; volume: Volume; onVolume: (v: Volume) => void; onFocus: () => void; onRemove?: () => void
 }
 const ERR: Record<number, string> = { 2: '影片連結無效', 5: '播放器出錯', 100: '影片已移除或設為私人', 101: '這個頻道不開放嵌入', 150: '這個頻道不開放嵌入，或限制地區', 153: '瀏覽器沒有送出來源資訊' }
 
-export function Tile({ show, min, phase, started, focused, hidden, order, local, test, onFocus, onRemove }: Props) {
+export function Tile({ show, min, phase, started, focused, hidden, order, local, test, volume, onVolume, onFocus, onRemove }: Props) {
   const el = useRef<HTMLElement>(null)
+  const stage = useRef<HTMLDivElement>(null)
   const screen = useRef<HTMLDivElement>(null)
+  const [native, setNative] = useState(false)
   const [visible, setVisible] = useState(false)
   const [picked, setPicked] = useState<string | null>(() => (test === 'alt' && show.sources[1] ? sourceKey(show.sources[1]) : null))
   const [errors, setErrors] = useState<Record<string, number>>({})
@@ -49,21 +54,34 @@ export function Tile({ show, min, phase, started, focused, hidden, order, local,
     wasFocused.current = focused
   }, [focused])
 
-  const fullscreen = () => {
-    const s = screen.current!
-    if (document.fullscreenEnabled && s.requestFullscreen) s.requestFullscreen().catch(() => setFilled(true))
+  // 全螢幕的是「影片＋控制列」，所以離開的按鈕會留在原來的位置。
+  const isFull = native || filled
+  const toggleFull = () => {
+    const s = stage.current!
+    if (document.fullscreenElement) document.exitFullscreen()
+    else if (filled) setFilled(false)
+    else if (document.fullscreenEnabled && s.requestFullscreen) s.requestFullscreen().catch(() => setFilled(true))
     else setFilled(true)
   }
+  const toggleMute = () => onVolume(volume.level === 0 ? { level: 50, muted: false } : { ...volume, muted: !volume.muted })
+  const keys = useRef({ toggleFull, toggleMute, filled })
+  keys.current = { toggleFull, toggleMute, filled }
   useEffect(() => {
     if (!focused) return
+    const change = () => setNative(document.fullscreenElement === stage.current)
     const k = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLElement && e.target.closest('input, select, dialog')) return
-      if (e.key === 'f' && !e.metaKey && !e.ctrlKey) { if (document.fullscreenElement) document.exitFullscreen(); else fullscreen() }
+      if (e.target instanceof HTMLElement && e.target.closest('dialog, select, input:not([type=range])')) return
+      if (e.metaKey || e.ctrlKey || e.altKey) return
+      if (e.key === 'f') keys.current.toggleFull()
+      else if (e.key === 'm') keys.current.toggleMute()
+      else if (e.key === 'Escape' && keys.current.filled) { e.stopImmediatePropagation(); setFilled(false) }
     }
-    addEventListener('keydown', k)
-    return () => removeEventListener('keydown', k)
+    document.addEventListener('fullscreenchange', change)
+    addEventListener('keydown', k, true)
+    return () => { document.removeEventListener('fullscreenchange', change); removeEventListener('keydown', k, true); setNative(false) }
   }, [focused])
 
+  const silent = volume.muted || volume.level === 0
   const mount = started && !!source && error === undefined && (phase === 'live' || test !== null)
   const onEvent = (e: PlayerEvent) => {
     if (e.kind === 'error') setErrors((x) => ({ ...x, [key!]: e.code }))
@@ -84,9 +102,10 @@ export function Tile({ show, min, phase, started, focused, hidden, order, local,
     : source.type === 'fb' ? (focused ? '按播放鍵開始' : '放大後播放') : state === 3 ? '載入中' : '等訊號'
 
   return (
-    <article ref={el} className={`tile${focused ? ' focused' : ''}${filled ? ' filled' : ''}`} hidden={hidden && !focused} data-phase={phase} style={{ order }}>
+    <article ref={el} className={`tile${focused ? ' focused' : ''}`} hidden={hidden && !focused} data-phase={phase} style={{ order }}>
       {focused && (
         <div className="bar">
+          <button className="back" onClick={onFocus}><Icon name={hidden ? 'close' : 'back'} />{hidden ? '關閉' : '返回多畫面'}</button>
           <h2>{show.city}<small>{show.title === show.city ? '' : show.title}</small></h2>
           {sources.length > 1 && (
             <div className="sources" role="group" aria-label="直播來源">
@@ -96,23 +115,20 @@ export function Tile({ show, min, phase, started, focused, hidden, order, local,
               ))}
             </div>
           )}
-          <div className="tools">
-            {filled ? <button onClick={() => setFilled(false)}>離開全螢幕</button> : source && <button className="full" onClick={fullscreen}>全螢幕</button>}
-            {!filled && <button onClick={onFocus}>縮回</button>}
-          </div>
         </div>
       )}
+      <div className={`stage${filled ? ' filled' : ''}`} ref={stage}>
       <div className="screen" ref={screen} onClick={() => !focused && onFocus()}>
         {mount ? (
           source.type === 'yt' ? (
-            <YouTube id={source.id} visible={visible} audible={focused} onEvent={onEvent} />
+            <YouTube id={source.id} visible={visible} audible={focused} volume={volume} onVolume={onVolume} onEvent={onEvent} />
           ) : (
             <iframe key={fbRun} className="embed" title={show.city} allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share; fullscreen" allowFullScreen
               src={`https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(source.url)}&show_text=false&autoplay=true&mute=1`} />
           )
         ) : (
           <div className={`poster${!source || error !== undefined ? ' nosignal' : ''}`}>
-            {source?.type === 'yt' && error === undefined && <img src={`https://i.ytimg.com/vi/${source.id}/hqdefault.jpg`} alt="" loading="lazy" />}
+            {source?.type === 'yt' && error === undefined && <Poster id={source.id} />}
             {(!source || error !== undefined) && (
               <div className="notice">
                 <p>{error !== undefined ? ERR[error] ?? `播放器錯誤 ${error}` : '還沒有可以嵌入的直播連結'}</p>
@@ -125,6 +141,22 @@ export function Tile({ show, min, phase, started, focused, hidden, order, local,
             )}
           </div>
         )}
+      </div>
+      {focused && source && (
+        <div className="controls">
+          {source.type === 'yt' ? (
+            <div className="volume">
+              <button onClick={toggleMute}><Icon name={silent ? 'muted' : 'sound'} />{silent ? '開聲音' : '靜音'}</button>
+              {canSetLevel && <>
+                <input type="range" min="0" max="100" value={volume.muted ? 0 : volume.level} aria-label="音量" style={{ ['--v' as string]: `${volume.muted ? 0 : volume.level}%` }}
+                  onChange={(e) => onVolume({ level: Number(e.target.value), muted: false })} />
+                <output>{volume.muted ? 0 : volume.level}</output>
+              </>}
+            </div>
+          ) : <p>音量在 Facebook 播放器裡調</p>}
+          <button className="full" onClick={toggleFull}><Icon name={isFull ? 'exit' : 'full'} />{isFull ? '離開全螢幕' : '全螢幕'}</button>
+        </div>
+      )}
       </div>
 
       {!focused && (

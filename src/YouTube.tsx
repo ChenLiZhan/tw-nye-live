@@ -1,7 +1,9 @@
 import { useEffect, useRef } from 'react'
+import { canSetLevel, type Volume } from './volume'
 
 type YTPlayer = {
   playVideo(): void; pauseVideo(): void; mute(): void; unMute(): void; setVolume(v: number): void
+  getVolume(): number; isMuted(): boolean
   getDuration(): number; seekTo(s: number, ahead: boolean): void; loadVideoById(id: string): void; destroy(): void
   getVideoData?(): { title?: string }
 }
@@ -18,19 +20,25 @@ const loadApi = () => (api ??= new Promise((resolve) => {
 export type PlayerEvent = { kind: 'state'; state: number; title?: string } | { kind: 'error'; code: number }
 
 /** 開播前就掛上的播放器不一定會自己接上直播，所以沒在播時每 30 秒重新載入一次。 */
-export function YouTube({ id, visible, audible, onEvent }: { id: string; visible: boolean; audible: boolean; onEvent: (e: PlayerEvent) => void }) {
+export function YouTube({ id, visible, audible, volume, onVolume, onEvent }: { id: string; visible: boolean; audible: boolean; volume: Volume; onVolume: (v: Volume) => void; onEvent: (e: PlayerEvent) => void }) {
   const box = useRef<HTMLDivElement>(null)
   const player = useRef<YTPlayer | null>(null)
   const ready = useRef(false)
   const state = useRef(-1)
   const pausedByUs = useRef(false)
-  const live = useRef({ visible, audible, onEvent })
-  live.current = { visible, audible, onEvent }
+  const live = useRef({ visible, audible, volume, onVolume, onEvent })
+  live.current = { visible, audible, volume, onVolume, onEvent }
+  const appliedAt = useRef(0)
 
   const applyAudio = () => {
     const p = player.current
     if (!p || !ready.current) return
-    if (live.current.audible) { p.unMute(); p.setVolume(100) } else p.mute()
+    appliedAt.current = Date.now()
+    const { level, muted } = live.current.volume
+    if (!live.current.audible) return p.mute()
+    p.setVolume(level)
+    if (muted) p.mute()
+    else p.unMute()
   }
 
   useEffect(() => {
@@ -56,6 +64,7 @@ export function YouTube({ id, visible, audible, onEvent }: { id: string; visible
           onStateChange: (e: { data: number }) => {
             if (dead) return
             state.current = e.data
+            if (e.data === 1) applyAudio()
             live.current.onEvent({ kind: 'state', state: e.data, title: player.current?.getVideoData?.()?.title })
           },
           onError: (e: { data: number }) => { if (!dead) live.current.onEvent({ kind: 'error', code: e.data }) },
@@ -68,7 +77,21 @@ export function YouTube({ id, visible, audible, onEvent }: { id: string; visible
     return () => { dead = true; clearInterval(retry); try { player.current?.destroy() } catch { /* already gone */ } player.current = null }
   }, [id])
 
-  useEffect(applyAudio, [audible])
+  useEffect(applyAudio, [audible, volume.level, volume.muted])
+
+  // YouTube 沒有音量改變的事件，所以放大時定期讀一次，跟上在播放器裡做的調整。
+  useEffect(() => {
+    if (!audible) return
+    const t = setInterval(() => {
+      const p = player.current
+      if (!p || !ready.current || state.current !== 1 || Date.now() - appliedAt.current < 1500) return
+      const old = live.current.volume
+      const level = canSetLevel ? Math.round(p.getVolume()) : old.level
+      const muted = p.isMuted()
+      if (Number.isFinite(level) && (level !== old.level || muted !== old.muted)) live.current.onVolume({ level, muted })
+    }, 500)
+    return () => clearInterval(t)
+  }, [audible])
 
   // 捲出畫面就暫停，回來時跳回直播最前端。
   useEffect(() => {
