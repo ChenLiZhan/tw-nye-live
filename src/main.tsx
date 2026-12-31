@@ -194,7 +194,7 @@ function AddDialog({ refEl, shows, added, onAdd, onRemove }: { refEl: React.RefO
         {!target && <label>名稱<input value={name} onChange={(e) => setName(e.target.value)} placeholder="例如 屏東市" /></label>}
         {err && <p className="err" role="alert">{err}</p>}
         <div className="acts"><button type="button" onClick={() => refEl.current!.close()}>取消</button><button className="go">加入</button></div>
-        {added.length > 0 && <ul>{added.map((a) => <li key={a.key}>{a.name || shows.find((s) => s.id === a.showId)?.city || '自己加的直播'}・{a.source.label}<IconButton className="remove" name="close" label="移除" tip="left" onClick={() => onRemove(a.key)} /></li>)}</ul>}
+        {added.length > 0 && <ul>{added.map((a) => <li key={a.key}>{a.name || shows.find((s) => s.id === a.showId)?.city || '自己加的直播'}・{a.source.label}<IconButton className="remove" name="close" label={`移除「${a.name || shows.find((s) => s.id === a.showId)?.city || '自己加的直播'}」`} tip="left" onClick={() => onRemove(a.key)} /></li>)}</ul>}
         <small>只存在這個瀏覽器裡，別人不會看到。</small>
       </form>
     </dialog>

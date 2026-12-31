@@ -81,7 +81,7 @@ nav button[aria-pressed='true'], .sources button[aria-pressed='true'] { color: v
 /* YouTube 規定播放器上面不能蓋東西，所以控制列放在影片正下方。 */
 .controls { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; background: var(--bg); }
 .controls p { color: var(--dim); font-size: 14px; }
-.controls button.go { background: var(--blue); } .controls button.go:hover { background: #3a59f5; color: #fff; }
+.icon.go { padding: 0; } .controls button.go { background: var(--blue); } .controls button.go:hover { background: #3a59f5; color: #fff; }
 .controls .reload, .controls .full:first-child { margin-left: auto; }
 .volume { display: flex; align-items: center; gap: 14px; min-width: 0; }
 .volume input { appearance: none; -webkit-appearance: none; width: 160px; min-width: 60px; height: 40px; background: none; cursor: pointer; }

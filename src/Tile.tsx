@@ -165,9 +165,9 @@ export function Tile({ show, min, phase, started, focused, hidden, order, local,
                 <input type="range" min="0" max="100" value={volume.muted ? 0 : volume.level} aria-label="音量" style={{ ['--v' as string]: `${volume.muted ? 0 : volume.level}%` }}
                   onChange={(e) => onVolume({ level: Number(e.target.value), muted: false })} />
               )}
+              {paused && mount && <IconButton className="go" name="play" label="繼續播放" tip="right" onClick={() => setPlayRun((n) => n + 1)} />}
             </div>
           ) : <p>音量在 Facebook 播放器裡調</p>}
-          {paused && mount && <IconButton className="reload go" name="play" label="繼續播放" tip="left" onClick={() => setPlayRun((n) => n + 1)} />}
           {stuck && mount && <button className="reload" onClick={() => setYtRun((n) => n + 1)}><Icon name="reload" />重新載入</button>}
           <IconButton className="full" name={isFull ? 'exit' : 'full'} label={isFull ? '離開全螢幕' : '全螢幕'} tip="left" onClick={toggleFull} />
         </div>
