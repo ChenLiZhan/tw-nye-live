@@ -59,7 +59,7 @@
      "official":{"label":"宜蘭新聞頻道","url":"https://www.youtube.com/@yilan-news/streams"},
      "lineup":"張睿恩、李友廷、幽靈水晶、ERIKA 劉艾立、沈默紳士","acts":[["24:00","倒數煙火"]]},
     {"id":"matsu","city":"馬祖","title":"馬祖跨年 Chill","place":"白馬王公園","start":"19:00","end":"24:30",
-     "sources":[],
+     "sources":[{"type":"yt","id":"W-c5hmpXRqE","label":"捷斯文整合行銷"}],
      "official":{"label":"馬祖日報頻道","url":"https://www.youtube.com/channel/UCyb7VeR1yvYF0VKdaMG__Mw/streams"},
      "lineup":"李芷婷、張克帆、好樂團、翼樂團","acts":[["20:00","晚會開演"],["24:00","倒數"]]},
     {"id":"kinmen","city":"金門","title":"金門新歲・百福齊至","place":"莒光共融公園","start":"18:30","end":"24:20",
