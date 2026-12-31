@@ -10,7 +10,8 @@ type YTPlayer = {
 declare global { interface Window { YT?: { Player: new (el: HTMLElement, o: unknown) => YTPlayer }; onYouTubeIframeAPIReady?: () => void } }
 
 let api: Promise<void> | null = null
-const loadApi = () => (api ??= new Promise((resolve) => {
+const FAKE = new URLSearchParams(location.search).has('fake')
+const loadApi = () => (api ??= FAKE ? import('./fakeYT').then((m) => m.install()) : new Promise((resolve) => {
   window.onYouTubeIframeAPIReady = () => resolve()
   const s = document.createElement('script')
   s.src = 'https://www.youtube.com/iframe_api'
