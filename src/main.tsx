@@ -5,6 +5,7 @@ import { MIDNIGHT, fmt, hasLocalZone, nowMin, toMin } from './time'
 import { parseLink, sourceKey } from './links'
 import { Tile, type Phase } from './Tile'
 import { Timetable } from './Timetable'
+import bundled from './shows.json'
 import './style.css'
 
 const TEST = new URLSearchParams(location.search).has('test')
@@ -17,8 +18,8 @@ function phaseOf(s: Show, min: number): Phase {
 }
 
 function App() {
-  const [data, setData] = useState<Show[] | null>(null)
-  const [failed, setFailed] = useState(false)
+  const [data, setData] = useState<Show[]>(bundled.shows as unknown as Show[])
+  const [sync, setSync] = useState('pending')
   const [now, setNow] = useState(Date.now())
   const [started, setStarted] = useState(false)
   const [focusId, setFocusId] = useState<string | null>(decodeURIComponent(location.hash.slice(1)) || null)
@@ -30,7 +31,7 @@ function App() {
   // 直播連結可能臨時更換，所以每 2 分鐘重讀一次，不用重新整理頁面。
   useEffect(() => {
     const get = () => fetch(`./shows.json?t=${Math.floor(Date.now() / 60e3)}`).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json() })
-      .then((d) => { setData((old) => (JSON.stringify(old) === JSON.stringify(d.shows) ? old : d.shows)); setFailed(false) }, () => setFailed(true))
+      .then((d) => { setData((old) => (JSON.stringify(old) === JSON.stringify(d.shows) ? old : d.shows)); setSync('ok') }, (e) => setSync(String(e)))
     get()
     const a = setInterval(get, 120e3), b = setInterval(() => setNow(Date.now()), 1000)
     return () => { clearInterval(a); clearInterval(b) }
@@ -45,7 +46,7 @@ function App() {
 
   const min = nowMin(now)
   const shows = useMemo(() => {
-    const base = (data ?? []).map((s) => {
+    const base = data.map((s) => {
       const mine = added.filter((a) => a.showId === s.id).map((a) => a.source)
       return mine.length ? { ...s, sources: [...mine, ...s.sources.filter((x) => !mine.some((m) => sourceKey(m) === sourceKey(x)))] } : s
     })
@@ -77,15 +78,15 @@ function App() {
         </nav>
       </header>
 
-      {failed && !data && <p className="msg">讀不到直播清單，請重新整理頁面。</p>}
-      {data && !started && view === 'wall' && (
+      {TEST && <p className="msg">sync: {sync}</p>}
+      {!started && view === 'wall' && (
         <div className="start">
           <button onClick={() => setStarted(true)}>{liveCount ? `開始播放 ${liveCount} 場直播` : '開播時自動播放'}</button>
           <p>{liveCount ? '全部先靜音播放，點哪一場就放大哪一場，並打開聲音。' : `最早的直播 ${fmt(Math.min(...shows.map((s) => toMin(s.start))), local)} 開始。按下後把頁面開著，開播就會自己接上。`}</p>
         </div>
       )}
 
-      {view === 'table' && data && <Timetable shows={shows.filter((s) => s.start !== '00:00')} min={min} local={local} focusId={focus} onPick={pick} />}
+      {view === 'table' && <Timetable shows={shows.filter((s) => s.start !== '00:00')} min={min} local={local} focusId={focus} onPick={pick} />}
 
       <main className={`wall ${focus ? 'has-focus' : ''} ${view}`} style={{ ['--n' as string]: shows.length }}>
         {shows.map((s) => (
@@ -101,7 +102,7 @@ function App() {
         <p>基隆、六福村、彰化市、清境、西螺、屏東市、里港、澎湖今晚也有跨年活動，但沒有找到官方網路直播。</p>
       </footer>
 
-      <AddDialog refEl={dialog} shows={data ?? []} added={added} onAdd={(a) => { setAdded([...added.filter((x) => !(a.showId && x.showId === a.showId)), a]); pick(a.showId ?? a.key) }}
+      <AddDialog refEl={dialog} shows={data} added={added} onAdd={(a) => { setAdded([...added.filter((x) => !(a.showId && x.showId === a.showId)), a]); pick(a.showId ?? a.key) }}
         onRemove={(k) => setAdded(added.filter((a) => a.key !== k))} />
     </>
   )
