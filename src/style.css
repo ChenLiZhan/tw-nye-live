@@ -59,8 +59,8 @@ nav button[aria-pressed='true'] { color: var(--ink); border-color: var(--sung); 
 /* 放大：同一個 DOM 節點換格子，iframe 不會重新載入。 */
 .wall.wall.has-focus:not(.table) { grid-template-columns: minmax(0, 1fr) 358px; gap: 18px 16px; }
 .wall.has-focus:not(.table) .tile:not(.focused) { grid-column: 2; }
-.wall.has-focus:not(.table) .focused { grid-column: 1; grid-row: 1 / span var(--n); position: sticky; top: 0; max-height: 100vh; overflow: auto; scrollbar-width: thin; }
-.wall.has-focus:not(.table) .focused .screen { width: 100%; max-height: calc(100vh - 116px); }
+.wall.has-focus:not(.table) .focused { grid-column: 1; grid-row: 1 / span var(--n); position: sticky; top: 0; max-height: 100vh; overflow: auto; scrollbar-width: none; }
+.wall.has-focus:not(.table) .focused .screen { width: 100%; max-height: calc(100vh - 156px); }
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; padding: 8px 0; }
 .bar h2 { font-size: 20px; font-weight: 700; line-height: 1.4; }
 .bar small { font-size: 14px; font-weight: 400; color: var(--dim); margin-left: 10px; }
@@ -79,6 +79,7 @@ nav button[aria-pressed='true'] { color: var(--ink); border-color: var(--sung); 
 .detail a { justify-self: start; }
 
 /* 全螢幕 */
+body:has(.filled) { overflow: hidden; }
 .screen:fullscreen { width: 100vw; height: 100vh; max-height: none !important; aspect-ratio: auto; }
 .tile.focused.filled { position: fixed !important; inset: 0; z-index: 50; background: #000; display: flex; flex-direction: column; margin: 0 !important; max-height: none !important; width: auto; }
 .filled .screen { flex: 1; aspect-ratio: auto; max-height: none !important; min-height: 0; }
