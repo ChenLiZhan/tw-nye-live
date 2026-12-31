@@ -10,12 +10,13 @@ import { canSetLevel, type Volume } from './volume'
 export type Phase = 'live' | 'soon' | 'ended'
 type Props = {
   show: Show; min: number; phase: Phase; started: boolean; focused: boolean; hidden: boolean; order: number
-  local: boolean; test: string | null; volume: Volume; onVolume: (v: Volume) => void; onFocus: () => void; onRemove?: () => void
+  local: boolean; test: string | null; volume: Volume; soundOk: boolean; onVolume: (v: Volume) => void; onFocus: () => void; onRemove?: () => void
 }
 const ERR: Record<number, string> = { 2: '影片連結無效', 5: '播放器出錯', 100: '影片已移除或設為私人', 101: '這個頻道不開放嵌入', 150: '這個頻道不開放嵌入，或限制地區', 153: '瀏覽器沒有送出來源資訊' }
 
-export function Tile({ show, min, phase, started, focused, hidden, order, local, test, volume, onVolume, onFocus, onRemove }: Props) {
+export function Tile({ show, min, phase, started, focused, hidden, order, local, test, volume: wanted, soundOk, onVolume, onFocus, onRemove }: Props) {
   const el = useRef<HTMLElement>(null)
+  const volume = soundOk ? wanted : { ...wanted, muted: true }
   const stage = useRef<HTMLDivElement>(null)
   const screen = useRef<HTMLDivElement>(null)
   const [native, setNative] = useState(false)
@@ -82,7 +83,10 @@ export function Tile({ show, min, phase, started, focused, hidden, order, local,
   }, [focused])
 
   const silent = volume.muted || volume.level === 0
-  const mount = started && !!source && error === undefined && (phase === 'live' || test !== null)
+  // 直接用網址打開某一場時，不用先按上面的播放鍵。
+  const [opened, setOpened] = useState(focused)
+  useEffect(() => { if (focused) setOpened(true) }, [focused])
+  const mount = (started || opened) && !!source && error === undefined && (phase === 'live' || test !== null)
   const onEvent = (e: PlayerEvent) => {
     if (e.kind === 'error') setErrors((x) => ({ ...x, [key!]: e.code }))
     else { setState(e.state); if (e.title) setTitle(e.title) }
@@ -146,7 +150,7 @@ export function Tile({ show, min, phase, started, focused, hidden, order, local,
         <div className="controls">
           {source.type === 'yt' ? (
             <div className="volume">
-              <button onClick={toggleMute}><Icon name={silent ? 'muted' : 'sound'} />{silent ? '開聲音' : '靜音'}</button>
+              <button className={soundOk ? '' : 'go'} onClick={toggleMute}><Icon name={silent ? 'muted' : 'sound'} />{silent ? '打開聲音' : '靜音'}</button>
               {canSetLevel && <>
                 <input type="range" min="0" max="100" value={volume.muted ? 0 : volume.level} aria-label="音量" style={{ ['--v' as string]: `${volume.muted ? 0 : volume.level}%` }}
                   onChange={(e) => onVolume({ level: Number(e.target.value), muted: false })} />

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { install } from './fakeYT'
 import { canSetLevel, type Volume } from './volume'
 
 type YTPlayer = {
@@ -11,7 +12,7 @@ declare global { interface Window { YT?: { Player: new (el: HTMLElement, o: unkn
 
 let api: Promise<void> | null = null
 const FAKE = new URLSearchParams(location.search).has('fake')
-const loadApi = () => (api ??= FAKE ? import('./fakeYT').then((m) => m.install()) : new Promise((resolve) => {
+const loadApi = () => (api ??= FAKE ? Promise.resolve().then(install) : new Promise((resolve) => {
   window.onYouTubeIframeAPIReady = () => resolve()
   const s = document.createElement('script')
   s.src = 'https://www.youtube.com/iframe_api'

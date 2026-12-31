@@ -33,6 +33,8 @@ function App() {
   const [local, setLocal] = useState(false)
   const [added, setAdded] = useState<Added[]>(load)
   const [volume, setVolume] = useState(loadVolume)
+  // 瀏覽器要等使用者點過頁面才准放聲音，沒點過就開聲音反而會被暫停。
+  const [soundOk, setSoundOk] = useState(false)
   const wallY = useRef(0)
   const dialog = useRef<HTMLDialogElement>(null)
 
@@ -73,7 +75,7 @@ function App() {
   const liveCount = sorted.filter((x) => x.p === 'live' && x.s.sources.length).length
   const focus = focusId && shows.some((s) => s.id === focusId) ? focusId : null
 
-  const pick = (id: string) => { if (!focus) wallY.current = view === 'wall' ? scrollY : 0; setFocusId(id); setView('wall'); setStarted(true); scrollTo({ top: 0, behavior: 'smooth' }) }
+  const pick = (id: string) => { if (!focus) wallY.current = view === 'wall' ? scrollY : 0; setFocusId(id); setView('wall'); setStarted(true); setSoundOk(true); scrollTo({ top: 0, behavior: 'smooth' }) }
   const left = Math.max(0, Math.floor((MIDNIGHT - now) / 1000))
   const clock = left > 0 ? [left / 3600, (left / 60) % 60, left % 60].map((v) => String(Math.floor(v)).padStart(2, '0')).join(':') : '新年快樂'
 
@@ -96,7 +98,7 @@ function App() {
       {TEST !== null && <p className="msg">sync: {sync}</p>}
       {!started && view === 'wall' && (
         <div className="start">
-          <button onClick={() => setStarted(true)}>{liveCount ? `播放 ${liveCount} 場直播` : '開播後自動播放'}</button>
+          <button onClick={() => { setStarted(true); setSoundOk(true) }}>{liveCount ? `播放 ${liveCount} 場直播` : '開播後自動播放'}</button>
           <p>{liveCount ? '先靜音播放，點畫面會放大並打開聲音。' : `第一場 ${fmt(Math.min(...shows.filter((s) => s.sources.length).map((s) => toMin(s.start))), local)} 開始。按下後把頁面開著就好。`}</p>
         </div>
       )}
@@ -106,7 +108,7 @@ function App() {
       <main className={`wall ${focus ? 'has-focus' : ''} ${view}`} style={{ ['--n' as string]: withVideo.length }}>
         {withVideo.map((s) => (
           <Tile key={s.id} show={s} min={min} phase={phaseOf(s, min)} started={started} focused={focus === s.id} hidden={view === 'table'} order={order.get(s.id)!}
-            local={local} test={TEST} onFocus={() => (focus === s.id ? back() : pick(s.id))} volume={volume} onVolume={setVolume}
+            local={local} test={TEST} onFocus={() => (focus === s.id ? back() : pick(s.id))} volume={volume} soundOk={soundOk} onVolume={(v) => { setSoundOk(true); setVolume(v) }}
             onRemove={added.some((a) => a.key === s.id) ? () => setAdded(added.filter((a) => a.key !== s.id)) : undefined} />
         ))}
       </main>
