@@ -45,14 +45,22 @@ nav button[aria-pressed='true'], .sources button[aria-pressed='true'] { color: v
 .sung { color: transparent; background: linear-gradient(90deg, var(--sung) var(--p), var(--ink) var(--p)); -webkit-background-clip: text; background-clip: text; }
 @media (forced-colors: active) { .sung { color: CanvasText; background: none; } }
 
-.cap { padding-top: 7px; }
+.cap { padding-top: 7px; position: relative; } .cap.removable { padding-right: 48px; }
 .cap p { display: flex; align-items: baseline; gap: 10px; white-space: nowrap; overflow: hidden; }
 .cap b { font-size: 20px; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; }
 .cap span { color: var(--dim); }
 .cap .next { display: block; color: var(--dim); font-size: 13px; text-overflow: ellipsis; }
 .city { font-size: 20px; line-height: 1.35; flex: none; }
 .city:hover { text-decoration: underline; text-underline-offset: 3px; }
-.remove { margin-left: auto; min-height: 32px; padding: 0 12px; border-radius: 3px; background: var(--raise); color: var(--ink); font-size: 13px; } .remove:hover { background: var(--ink); color: #000; }
+.icon { position: relative; display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 3px; background: var(--raise); }
+.icon:hover { background: var(--ink); color: #000; }
+/* 名稱顯示在按鈕旁邊，不往上下長，才不會蓋到影片。 */
+.icon::after { content: attr(data-tip); position: absolute; top: 50%; translate: 0 -50%; z-index: 7; padding: 5px 10px; border-radius: 3px; background: var(--ink); color: #000; font-size: 13px; font-weight: 400; line-height: 1.4; white-space: nowrap; pointer-events: none; visibility: hidden; }
+.icon[data-side='right']::after { left: calc(100% + 8px); } .icon[data-side='left']::after { right: calc(100% + 8px); }
+@media (hover: hover) { .icon:hover::after { visibility: visible; transition: visibility 0s .3s; } }
+.icon:focus-visible::after { visibility: visible; }
+.remove { width: 40px; height: 40px; background: none; color: var(--dim); }
+.cap .remove { position: absolute; right: 0; top: 4px; }
 .debug { font: 11px/1.4 monospace; color: var(--dim); overflow-wrap: anywhere; }
 .tile[data-phase='ended']:not(.focused) .poster img { filter: grayscale(1) brightness(.5); }
 
@@ -68,18 +76,14 @@ nav button[aria-pressed='true'], .sources button[aria-pressed='true'] { color: v
 .bar h2 { font-size: 20px; font-weight: 700; line-height: 1.4; }
 .bar small { font-size: 14px; font-weight: 400; color: var(--dim); margin-left: 10px; }
 .sources { display: flex; flex-wrap: wrap; gap: 4px; }
-.back, .controls button { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 18px; border-radius: 3px; background: var(--raise); white-space: nowrap; }
-.back { font-weight: 700; }
-.back:hover, .controls button:hover { background: var(--ink); color: #000; }
+.controls button:not(.icon) { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 18px; border-radius: 3px; background: var(--raise); white-space: nowrap; }
+.controls button:hover { background: var(--ink); color: #000; }
 /* YouTube 規定播放器上面不能蓋東西，所以控制列放在影片正下方。 */
 .controls { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; background: var(--bg); }
 .controls p { color: var(--dim); font-size: 14px; }
 .controls button.go { background: var(--blue); } .controls button.go:hover { background: #3a59f5; color: #fff; }
-.controls .full { font-weight: 700; }
 .controls .reload, .controls .full:first-child { margin-left: auto; }
 .volume { display: flex; align-items: center; gap: 14px; min-width: 0; }
-.volume button { min-width: 122px; }
-.volume output { min-width: 28px; color: var(--dim); }
 .volume input { appearance: none; -webkit-appearance: none; width: 160px; min-width: 60px; height: 40px; background: none; cursor: pointer; }
 .volume input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--sung) var(--v), #6a6a6a var(--v)); }
 .volume input::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--sung) var(--v), #6a6a6a var(--v)); }
@@ -146,7 +150,7 @@ dialog input, dialog select { background: var(--bg); border: 1px solid #6a6a6a; 
 dialog ::placeholder { color: #8a8a8a; }
 .acts { display: flex; justify-content: flex-end; gap: 8px; }
 .acts button[type='button'] { min-height: 44px; padding: 0 20px; border-radius: 3px; color: var(--dim); } .acts button[type='button']:hover { color: var(--ink); }
-dialog ul { list-style: none; padding: 0; font-size: 14px; } dialog li { display: flex; align-items: center; justify-content: space-between; padding: 3px 0; } dialog li button { min-height: 34px; padding: 0 12px; border-radius: 3px; background: #3d3d3d; } dialog li button:hover { background: var(--ink); color: #000; }
+dialog ul { list-style: none; padding: 0; font-size: 14px; } dialog li { display: flex; align-items: center; justify-content: space-between; padding: 3px 0; } 
 dialog small { color: var(--dim); } .err { color: #ff9a90; font-size: 14px; }
 
 @media (max-width: 900px) {
@@ -160,7 +164,7 @@ dialog small { color: var(--dim); } .err { color: #ff9a90; font-size: 14px; }
   .wall.has-focus:not(.table) .focused { grid-row: auto; order: -1 !important; z-index: 4; background: var(--bg); max-height: none; overflow: visible; margin: 0; padding: 0; }
   .bar { padding: 0 12px 8px; } .controls { padding: 8px 12px; } .bar small { display: none; } .bar h2 { font-size: 17px; margin-left: auto; }
   .stage.filled .controls { padding: 8px 16px; }
-  .volume { gap: 10px; } .volume button { min-width: 0; } .volume input { width: 110px; }
+  .volume { gap: 10px; } .volume input { width: 110px; }
   .focused .detail { padding: 8px 12px; max-height: 124px; overflow: auto; border-bottom: 1px solid var(--line); }
   .lyric b { font-size: 24px; }
 }

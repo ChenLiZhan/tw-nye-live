@@ -11,3 +11,8 @@ const PATHS = {
 export const Icon = ({ name }: { name: keyof typeof PATHS }) => (
   <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PATHS[name]} /></svg>
 )
+
+/** 只有圖示的按鈕：名稱給報讀軟體，滑鼠停留或用鍵盤移到時也會顯示在旁邊（不蓋到影片）。 */
+export const IconButton = ({ name, label, tip, className = '', onClick }: { name: keyof typeof PATHS; label: string; tip: 'left' | 'right'; className?: string; onClick: () => void }) => (
+  <button type="button" className={`icon ${className}`} aria-label={label} data-tip={label} data-side={tip} onClick={onClick}><Icon name={name} /></button>
+)

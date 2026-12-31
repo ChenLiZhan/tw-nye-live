@@ -3,7 +3,7 @@ import type { Show } from './types'
 import { sourceKey, sourceUrl } from './links'
 import { fmt, toMin } from './time'
 import { YouTube, type PlayerEvent } from './YouTube'
-import { Icon } from './Icon'
+import { Icon, IconButton } from './Icon'
 import { Poster } from './Poster'
 import { canSetLevel, type Volume } from './volume'
 
@@ -117,7 +117,7 @@ export function Tile({ show, min, phase, started, focused, hidden, order, local,
     <article ref={el} className={`tile${focused ? ' focused' : ''}`} hidden={hidden && !focused} data-phase={phase} style={{ order }}>
       {focused && (
         <div className="bar">
-          <button className="back" onClick={onFocus}><Icon name={hidden ? 'close' : 'back'} />{hidden ? '關閉' : '返回多畫面'}</button>
+          <IconButton className="back" name={hidden ? 'close' : 'back'} label={hidden ? '關閉' : '返回多畫面'} tip="right" onClick={onFocus} />
           <h2>{show.city}<small>{show.title === show.city ? '' : show.title}</small></h2>
           {sources.length > 1 && (
             <div className="sources" role="group" aria-label="直播來源">
@@ -158,26 +158,27 @@ export function Tile({ show, min, phase, started, focused, hidden, order, local,
         <div className="controls">
           {source.type === 'yt' ? (
             <div className="volume">
-              <button className={soundOk ? '' : 'go'} onClick={toggleMute}><Icon name={silent ? 'muted' : 'sound'} />{silent ? '打開聲音' : '靜音'}</button>
-              {canSetLevel && <>
+              {soundOk
+                ? <IconButton name={silent ? 'muted' : 'sound'} label={silent ? '打開聲音' : '靜音'} tip="right" onClick={toggleMute} />
+                : <button className="go" onClick={toggleMute}><Icon name="muted" />打開聲音</button>}
+              {canSetLevel && (
                 <input type="range" min="0" max="100" value={volume.muted ? 0 : volume.level} aria-label="音量" style={{ ['--v' as string]: `${volume.muted ? 0 : volume.level}%` }}
                   onChange={(e) => onVolume({ level: Number(e.target.value), muted: false })} />
-                <output>{volume.muted ? 0 : volume.level}</output>
-              </>}
+              )}
             </div>
           ) : <p>音量在 Facebook 播放器裡調</p>}
-          {paused && mount && <button className="reload go" onClick={() => setPlayRun((n) => n + 1)}><Icon name="play" />繼續播放</button>}
+          {paused && mount && <IconButton className="reload go" name="play" label="繼續播放" tip="left" onClick={() => setPlayRun((n) => n + 1)} />}
           {stuck && mount && <button className="reload" onClick={() => setYtRun((n) => n + 1)}><Icon name="reload" />重新載入</button>}
-          <button className="full" onClick={toggleFull}><Icon name={isFull ? 'exit' : 'full'} />{isFull ? '離開全螢幕' : '全螢幕'}</button>
+          <IconButton className="full" name={isFull ? 'exit' : 'full'} label={isFull ? '離開全螢幕' : '全螢幕'} tip="left" onClick={toggleFull} />
         </div>
       )}
       </div>
 
       {!focused && (
-        <div className="cap">
-          <p><button className="city" onClick={onFocus}>{show.city}</button>{now && <b className="sung" style={sung}>{now[1]}</b>}{status && <span>{status}</span>}
-            {onRemove && <button className="remove" onClick={onRemove} aria-label={`移除 ${show.city}`}>移除</button>}</p>
+        <div className={`cap${onRemove ? ' removable' : ''}`}>
+          <p><button className="city" onClick={onFocus}>{show.city}</button>{now && <b className="sung" style={sung}>{now[1]}</b>}{status && <span>{status}</span>}</p>
           <p className="next">{next && !show.lineup ? `${at(next)} ${next[1]}` : show.lineup ?? ' '}</p>
+          {onRemove && <IconButton className="remove" name="close" label={`移除「${show.city}」`} tip="left" onClick={onRemove} />}
         </div>
       )}
       {test !== null && <p className="debug">{key} state={state} err={String(error)} {title}</p>}
