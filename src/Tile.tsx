@@ -28,6 +28,8 @@ export function Tile({ show, min, phase, started, focused, hidden, order, local,
   const [fbRun, setFbRun] = useState(0)
   const [ytRun, setYtRun] = useState(0)
   const [stuck, setStuck] = useState(false)
+  const [paused, setPaused] = useState(false)
+  const [playRun, setPlayRun] = useState(0)
   const [filled, setFilled] = useState(false) // 不支援全螢幕 API 的瀏覽器（iPhone）改成鋪滿視窗
 
   useEffect(() => {
@@ -40,7 +42,7 @@ export function Tile({ show, min, phase, started, focused, hidden, order, local,
   const source = sources.find((s) => sourceKey(s) === picked) ?? sources.find((s) => !(sourceKey(s) in errors)) ?? sources[0]
   const key = source && sourceKey(source)
   const error = key !== undefined ? errors[key] : undefined
-  useEffect(() => { setState(-1); setTitle(''); setStuck(false) }, [key, ytRun])
+  useEffect(() => { setState(-1); setTitle(''); setStuck(false); setPaused(false) }, [key, ytRun])
 
   // 直播剛開或剛斷線時的錯誤常常是暫時的，每分鐘清掉重試一次。
   const failed = Object.keys(errors).length > 0
@@ -92,6 +94,7 @@ export function Tile({ show, min, phase, started, focused, hidden, order, local,
   const onEvent = (e: PlayerEvent) => {
     if (e.kind === 'error') setErrors((x) => ({ ...x, [key!]: e.code }))
     else if (e.kind === 'stuck') setStuck(e.stuck)
+    else if (e.kind === 'paused') setPaused(e.paused)
     else if (e.kind === 'remount') setYtRun((n) => n + 1)
     else if (e.kind === 'blocked') onBlocked()
     else { setState(e.state); if (e.title) setTitle(e.title) }
@@ -108,7 +111,7 @@ export function Tile({ show, min, phase, started, focused, hidden, order, local,
   // 正常播放時不佔字，只在需要解釋「為什麼沒畫面」時才說明。
   const status = phase === 'ended' ? '已結束' : phase === 'soon' ? `${fmt(toMin(show.start), local)} 開始`
     : !source ? '等直播連結' : error !== undefined ? '無法播放' : !mount || state === 1 ? ''
-    : source.type === 'fb' ? (focused ? '按播放鍵開始' : '放大後播放') : state === 3 ? '載入中' : '等訊號'
+    : source.type === 'fb' ? (focused ? '按播放鍵開始' : '放大後播放') : paused ? '已暫停' : state === 3 ? '載入中' : '等訊號'
 
   return (
     <article ref={el} className={`tile${focused ? ' focused' : ''}`} hidden={hidden && !focused} data-phase={phase} style={{ order }}>
@@ -130,7 +133,7 @@ export function Tile({ show, min, phase, started, focused, hidden, order, local,
       <div className="screen" ref={screen} onClick={() => !focused && onFocus()}>
         {mount ? (
           source.type === 'yt' ? (
-            <YouTube key={`${source.id} ${ytRun}`} id={source.id} visible={visible} audible={focused} volume={volume} onVolume={onVolume} onEvent={onEvent} />
+            <YouTube key={`${source.id} ${ytRun}`} id={source.id} visible={visible} audible={focused} playRun={playRun} volume={volume} onVolume={onVolume} onEvent={onEvent} />
           ) : (
             <iframe key={fbRun} className="embed" title={show.city} allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share; fullscreen" allowFullScreen
               src={`https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(source.url)}&show_text=false&autoplay=true&mute=1`} />
@@ -163,6 +166,7 @@ export function Tile({ show, min, phase, started, focused, hidden, order, local,
               </>}
             </div>
           ) : <p>音量在 Facebook 播放器裡調</p>}
+          {paused && mount && <button className="reload go" onClick={() => setPlayRun((n) => n + 1)}><Icon name="play" />繼續播放</button>}
           {stuck && mount && <button className="reload" onClick={() => setYtRun((n) => n + 1)}><Icon name="reload" />重新載入</button>}
           <button className="full" onClick={toggleFull}><Icon name={isFull ? 'exit' : 'full'} />{isFull ? '離開全螢幕' : '全螢幕'}</button>
         </div>

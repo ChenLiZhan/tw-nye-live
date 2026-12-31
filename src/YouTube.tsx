@@ -19,17 +19,18 @@ const loadApi = () => (api ??= FAKE ? Promise.resolve().then(install) : new Prom
   document.head.append(s)
 }))
 
-export type PlayerEvent = { kind: 'state'; state: number; title?: string } | { kind: 'error'; code: number } | { kind: 'stuck'; stuck: boolean } | { kind: 'remount' } | { kind: 'blocked' }
-type Props = { id: string; visible: boolean; audible: boolean; volume: Volume; onVolume: (v: Volume) => void; onEvent: (e: PlayerEvent) => void }
+export type PlayerEvent = { kind: 'state'; state: number; title?: string } | { kind: 'error'; code: number } | { kind: 'stuck'; stuck: boolean } | { kind: 'remount' } | { kind: 'blocked' } | { kind: 'paused'; paused: boolean }
+type Props = { id: string; visible: boolean; audible: boolean; playRun: number; volume: Volume; onVolume: (v: Volume) => void; onEvent: (e: PlayerEvent) => void }
 
 const OFFSCREEN_MS = 1500 // 換版面時會短暫「看不到」，撐過這段時間才真的暫停
 const STALE_MS = 20e3 // 暫停超過這麼久，就重新載入回到直播最前端
+const LAG_MS = 3e3 // 放大時暫停過這麼久，繼續播放就跳回直播最前端（沒有控制列，使用者自己拖不回去）
 const LOAD_MS = 45e3 // 剛載入時可能在播廣告，給足時間，不然每次重載又會從廣告開始
 
-export function YouTube({ id, visible, audible, volume, onVolume, onEvent }: Props) {
+export function YouTube({ id, visible, audible, playRun, volume, onVolume, onEvent }: Props) {
   const box = useRef<HTMLDivElement>(null)
-  const live = useRef({ visible, audible, volume, onVolume, onEvent })
-  live.current = { visible, audible, volume, onVolume, onEvent }
+  const live = useRef({ visible, audible, playRun, volume, onVolume, onEvent })
+  live.current = { visible, audible, playRun, volume, onVolume, onEvent }
   const ctl = useRef<ReturnType<typeof control> | null>(null)
 
   useEffect(() => {
@@ -39,7 +40,7 @@ export function YouTube({ id, visible, audible, volume, onVolume, onEvent }: Pro
   }, [id])
   useEffect(() => ctl.current?.audio(), [audible, volume.level, volume.muted])
   // 放大和縮回都是使用者剛點過的時候，趁這時候確定有在播。
-  useEffect(() => ctl.current?.resume(), [audible])
+  useEffect(() => ctl.current?.resume(), [audible, playRun])
   useEffect(() => ctl.current?.visibility(), [visible, audible])
 
   return <div className="embed" ref={box} />
@@ -53,6 +54,7 @@ function control(box: HTMLDivElement, id: string, live: { current: Omit<Props, '
   let since = Date.now() // 從什麼時候開始沒在播
   let step = 0
   let pausedAt = 0 // 我們因為捲出畫面而暫停的時間
+  let stoppedAt = 0, behind = 0 // 使用者按的暫停：從何時開始、總共落後直播多少
   let unmutedAt = 0, audioAt = 0
   let clock = -1, clockAt = Date.now()
   let hideTimer = 0
@@ -61,8 +63,11 @@ function control(box: HTMLDivElement, id: string, live: { current: Omit<Props, '
   const call = <T,>(f: (p: YTPlayer) => T): T | undefined => { try { return p && ready && !dead ? f(p) : undefined } catch { return undefined } }
   const emit = (e: PlayerEvent) => { if (!dead) live.current.onEvent(e) }
   const setStuck = (v: boolean) => { if (v !== stuck) { stuck = v; emit({ kind: 'stuck', stuck: v }) } }
+  const setPaused = (v: boolean) => { if (v !== userPaused) { userPaused = v; emit({ kind: 'paused', paused: v }) } }
+  const isLive = () => call((x) => x.getVideoData?.().isLive) !== false
+  const lagging = () => (stoppedAt ? behind + Date.now() - stoppedAt : behind) > LAG_MS && isLive()
   const restart = () => { since = Date.now(); step = 0; setStuck(false) }
-  const load = () => { played = false; pausedAt = 0; since = Date.now(); call((x) => x.loadVideoById(id)) }
+  const load = () => { played = false; pausedAt = 0; stoppedAt = 0; behind = 0; since = Date.now(); call((x) => x.loadVideoById(id)) }
 
   const audio = () => {
     audioAt = Date.now()
@@ -73,9 +78,9 @@ function control(box: HTMLDivElement, id: string, live: { current: Omit<Props, '
     call((x) => { if (x.isMuted()) unmutedAt = Date.now(); x.setVolume(level); x.unMute() })
   }
   const resume = () => {
-    userPaused = false
+    setPaused(false)
     if (!live.current.visible && !live.current.audible) return
-    if (pausedAt && Date.now() - pausedAt > STALE_MS && call((x) => x.getVideoData?.().isLive) !== false) { restart(); load(); return }
+    if ((pausedAt && Date.now() - pausedAt > STALE_MS && isLive()) || lagging()) { restart(); load(); return }
     pausedAt = 0
     if (state !== 1) { restart(); call((x) => x.playVideo()) }
   }
@@ -90,15 +95,21 @@ function control(box: HTMLDivElement, id: string, live: { current: Omit<Props, '
     // 從播放中變成沒在播，才重新計時；緩衝和未開始之間來回不算。
     if (state === 1 && n !== 1) { since = Date.now(); step = 0 }
     state = n
+    if (stoppedAt && (n === 1 || n === 3)) {
+      // 使用者直接點影片繼續播放。
+      setPaused(false)
+      if (lagging()) { restart(); load() }
+      else { behind += Date.now() - stoppedAt; stoppedAt = 0 }
+    }
     if (n === 1) {
-      played = true; userPaused = false; restart(); clockAt = Date.now()
+      played = true; setPaused(false); restart(); clockAt = Date.now()
       if (pausedAt) call((x) => x.pauseVideo())
       else audio()
     } else {
       if (n === 2 && !pausedAt && played) {
         // 一開聲音就停，是瀏覽器不准放聲音；其他時候是使用者自己按的暫停。
         if (Date.now() - unmutedAt < 1500) { emit({ kind: 'blocked' }); call((x) => { x.mute(); x.playVideo() }) }
-        else userPaused = true
+        else { stoppedAt ||= Date.now(); setPaused(true) }
       }
     }
     emit({ kind: 'state', state: n, title: call((x) => x.getVideoData?.().title) })
@@ -140,7 +151,8 @@ function control(box: HTMLDivElement, id: string, live: { current: Omit<Props, '
     box.replaceChildren(mount)
     p = new window.YT!.Player(mount, {
       width: '100%', height: '100%', videoId: id,
-      playerVars: { autoplay: 1, mute: 1, playsinline: 1, rel: 0, hl: 'zh-TW', origin: location.origin },
+      // 靜音、音量、全螢幕都用我們自己的按鈕，所以藏掉 YouTube 的控制列。
+      playerVars: { autoplay: 1, mute: 1, controls: 0, playsinline: 1, rel: 0, hl: 'zh-TW', origin: location.origin },
       events: {
         onReady: () => {
           if (dead) return

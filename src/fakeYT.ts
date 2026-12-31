@@ -4,7 +4,7 @@
 // ?fake=dead   怎麼叫都不播
 // ?fake=block  打開聲音時被瀏覽器暫停
 // ?fake=freeze 第二次開聲音後卡在緩衝
-type Opts = { videoId: string; events: { onReady(): void; onStateChange(e: { data: number }): void } }
+type Opts = { videoId: string; playerVars: { controls?: number }; events: { onReady(): void; onStateChange(e: { data: number }): void } }
 const mode = new URLSearchParams(location.search).get('fake')
 const t0 = Date.now()
 const box = document.createElement('pre')
@@ -20,7 +20,10 @@ class Player {
     this.el = document.createElement('div')
     this.el.style.cssText = 'height:100%;background:#333;color:#fff;padding:10px'
     el.replaceWith(this.el)
-    this.log('new'); this.show()
+    this.log(`new controls=${o.playerVars.controls}`)
+    // 和 YouTube 一樣，點影片會暫停或繼續。
+    this.el.onclick = () => { if (this.state === 1) { this.log('user pause'); clearTimeout(this.timer); this.set(2) } else { this.log('user play'); this.run() } }
+     this.show()
     setTimeout(() => o.events.onReady(), 300)
   }
   log(s: string) {
