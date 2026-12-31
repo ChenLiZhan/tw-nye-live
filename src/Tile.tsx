@@ -54,8 +54,8 @@ export function Tile({ show, min, phase, started, focused, hidden, order, local,
   show.acts.forEach(([t], i) => { if (toMin(t) <= min) nowI = i })
   const now = phase !== 'live' || show.lineup ? undefined : show.acts[nowI]
   const next = phase === 'ended' ? undefined : phase === 'soon' ? show.acts.find(([t]) => toMin(t) >= toMin(show.start)) : show.acts[nowI + 1]
-  const playing = mount && (state === 1 || source?.type === 'fb')
-  const badge = phase === 'ended' ? '已結束' : phase === 'soon' ? `${fmt(toMin(show.start), local)} 開始` : !source ? '等直播連結' : error !== undefined ? '無法嵌入' : playing ? '播放中' : mount && state === 3 ? '緩衝中' : started ? '等待訊號' : '直播時段'
+  const playing = mount && state === 1
+  const badge = phase === 'ended' ? '已結束' : phase === 'soon' ? `${fmt(toMin(show.start), local)} 開始` : !source ? '等直播連結' : error !== undefined ? '無法嵌入' : playing ? '播放中' : mount && source?.type === 'fb' ? 'Facebook，放大後按播放' : mount && state === 3 ? '緩衝中' : started ? '等待訊號' : '直播時段'
 
   return (
     <article ref={el} className={`tile ${focused ? 'focused' : ''}`} hidden={hidden && !focused} data-phase={phase} style={{ order }}>
@@ -102,7 +102,7 @@ export function Tile({ show, min, phase, started, focused, hidden, order, local,
       <p className="nownext">
         {now && <span className="now">{now[1]}</span>}
         {next && <span className="next">{fmt(toMin(next[0]), local)}{next[2] ? ' 左右' : ''} {next[1]}</span>}
-        {!now && (show.lineup || !next) && <span className="next">{show.lineup ?? show.title}</span>}
+        {!now && (show.lineup || !next) && <span className="next">{show.lineup ?? (show.title === show.city ? '' : show.title)}</span>}
       </p>
       {test !== null && <p className="debug">{key} state={state} err={String(error)} {title}</p>}
 

@@ -115,7 +115,7 @@ dialog small { color: var(--dim); } .err { color: #ff8d85; font-size: 14px; }
   nav { margin-left: 0; }
   .wall.wall.has-focus:not(.table) { grid-template-columns: minmax(0, 1fr); }
   .wall.has-focus:not(.table) .tile:not(.focused) { grid-column: 1; }
-  .wall.has-focus:not(.table) .focused { grid-row: auto; order: -1 !important; top: 0; z-index: 4; margin: 0 -16px; border-radius: 0; max-height: none; }
+  .wall.has-focus:not(.table) .focused { grid-row: auto; order: -1 !important; top: 0; z-index: 4; margin: 0 -8px; border-radius: 0; max-height: none; }
   .focused .detail { max-height: 88px; overflow: auto; padding-bottom: 10px; }
   .wall { padding: 0 8px 24px; }
 }
