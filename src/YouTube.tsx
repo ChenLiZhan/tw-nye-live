@@ -44,7 +44,7 @@ export function YouTube({ id, visible, audible, onEvent }: { id: string; visible
       if (dead) return
       player.current = new window.YT!.Player(mount, {
         width: '100%', height: '100%', videoId: id,
-        playerVars: { autoplay: 1, mute: 1, playsinline: 1, rel: 0, origin: location.origin },
+        playerVars: { autoplay: 1, mute: 1, playsinline: 1, rel: 0, hl: 'zh-TW', origin: location.origin },
         events: {
           onReady: () => {
             if (dead) return

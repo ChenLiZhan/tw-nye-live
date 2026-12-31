@@ -7,14 +7,14 @@ import { YouTube, type PlayerEvent } from './YouTube'
 export type Phase = 'live' | 'soon' | 'ended'
 type Props = {
   show: Show; min: number; phase: Phase; started: boolean; focused: boolean; hidden: boolean; order: number
-  local: boolean; test: boolean; onFocus: () => void; onRemove?: () => void
+  local: boolean; test: string | null; onFocus: () => void; onRemove?: () => void
 }
 const ERR: Record<number, string> = { 2: '影片連結無效', 5: '播放器出錯', 100: '影片已移除或設為私人', 101: '這個頻道不開放嵌入', 150: '這個頻道不開放嵌入或限制地區', 153: '瀏覽器沒有送出來源資訊' }
 
 export function Tile({ show, min, phase, started, focused, hidden, order, local, test, onFocus, onRemove }: Props) {
   const el = useRef<HTMLElement>(null)
   const [visible, setVisible] = useState(false)
-  const [picked, setPicked] = useState<string | null>(null)
+  const [picked, setPicked] = useState<string | null>(() => (test === 'alt' && show.sources[1] ? sourceKey(show.sources[1]) : null))
   const [errors, setErrors] = useState<Record<string, number>>({})
   const [state, setState] = useState(-1)
   const [title, setTitle] = useState('')
@@ -36,7 +36,7 @@ export function Tile({ show, min, phase, started, focused, hidden, order, local,
   const wasFocused = useRef(focused)
   useEffect(() => { if (wasFocused.current && !focused) setFbRun((n) => n + 1); wasFocused.current = focused }, [focused])
 
-  const mount = started && !!source && error === undefined && (phase === 'live' || test)
+  const mount = started && !!source && error === undefined && (phase === 'live' || test !== null)
   const onEvent = (e: PlayerEvent) => {
     if (e.kind === 'error') setErrors((x) => ({ ...x, [key!]: e.code }))
     else { setState(e.state); if (e.title) setTitle(e.title) }
@@ -44,8 +44,8 @@ export function Tile({ show, min, phase, started, focused, hidden, order, local,
 
   let nowI = -1
   show.acts.forEach(([t], i) => { if (toMin(t) <= min) nowI = i })
-  const now = phase === 'ended' ? undefined : show.acts[nowI]
-  const next = phase === 'ended' ? undefined : show.acts[nowI + 1]
+  const now = phase !== 'live' ? undefined : show.acts[nowI]
+  const next = phase === 'ended' ? undefined : phase === 'soon' ? show.acts.find(([t]) => toMin(t) >= toMin(show.start)) : show.acts[nowI + 1]
   const playing = mount && (state === 1 || state === 3 || source?.type === 'fb')
   const badge = phase === 'ended' ? '已結束' : phase === 'soon' ? `${fmt(toMin(show.start), local)} 開始` : !source ? '等直播連結' : error !== undefined ? '無法嵌入' : playing ? '播放中' : started ? '等待訊號' : '直播時段'
 
@@ -95,7 +95,7 @@ export function Tile({ show, min, phase, started, focused, hidden, order, local,
         {next && <span className="next">{fmt(toMin(next[0]), local)}{next[2] ? ' 左右' : ''} {next[1]}</span>}
         {!now && !next && <span className="next">{show.lineup ?? show.title}</span>}
       </p>
-      {test && <p className="debug">{key} state={state} err={String(error)} {title}</p>}
+      {test !== null && <p className="debug">{key} state={state} err={String(error)} {title}</p>}
 
       {focused && (
         <div className="detail">

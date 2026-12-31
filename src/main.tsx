@@ -1,14 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Added, Show } from './types'
-import { MIDNIGHT, fmt, hasLocalZone, nowMin, toMin } from './time'
+import { DAY0, MIDNIGHT, fmt, hasLocalZone, nowMin, toMin } from './time'
 import { parseLink, sourceKey } from './links'
 import { Tile, type Phase } from './Tile'
 import { Timetable } from './Timetable'
 import bundled from './shows.json'
 import './style.css'
 
-const TEST = new URLSearchParams(location.search).has('test')
+// 測試用：?test 立刻載入所有播放器並顯示狀態（?test=alt 用備用來源），?at=21:15 模擬台灣時間。
+const params = new URLSearchParams(location.search)
+const TEST = params.get('test')
+const at = params.get('at')
+const SHIFT = at ? DAY0 + toMin(at) * 60e3 - Date.now() : 0
+const clockNow = () => Date.now() + SHIFT
 const LEAD = 5 // 開演前幾分鐘就先接上直播
 const load = (): Added[] => { try { return JSON.parse(localStorage.getItem('added') ?? '[]') } catch { return [] } }
 
@@ -20,7 +25,7 @@ function phaseOf(s: Show, min: number): Phase {
 function App() {
   const [data, setData] = useState<Show[]>(bundled.shows as unknown as Show[])
   const [sync, setSync] = useState('pending')
-  const [now, setNow] = useState(Date.now())
+  const [now, setNow] = useState(clockNow)
   const [started, setStarted] = useState(false)
   const [focusId, setFocusId] = useState<string | null>(decodeURIComponent(location.hash.slice(1)) || null)
   const [view, setView] = useState<'wall' | 'table'>('wall')
@@ -33,7 +38,7 @@ function App() {
     const get = () => fetch(`./shows.json?t=${Math.floor(Date.now() / 60e3)}`).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json() })
       .then((d) => { setData((old) => (JSON.stringify(old) === JSON.stringify(d.shows) ? old : d.shows)); setSync('ok') }, (e) => setSync(String(e)))
     get()
-    const a = setInterval(get, 120e3), b = setInterval(() => setNow(Date.now()), 1000)
+    const a = setInterval(get, 120e3), b = setInterval(() => setNow(clockNow()), 1000)
     return () => { clearInterval(a); clearInterval(b) }
   }, [])
   useEffect(() => localStorage.setItem('added', JSON.stringify(added)), [added])
@@ -78,7 +83,7 @@ function App() {
         </nav>
       </header>
 
-      {TEST && <p className="msg">sync: {sync}</p>}
+      {TEST !== null && <p className="msg">sync: {sync}</p>}
       {!started && view === 'wall' && (
         <div className="start">
           <button onClick={() => setStarted(true)}>{liveCount ? `開始播放 ${liveCount} 場直播` : '開播時自動播放'}</button>
