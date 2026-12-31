@@ -44,7 +44,7 @@ export function Tile({ show, min, phase, started, focused, hidden, order, local,
 
   let nowI = -1
   show.acts.forEach(([t], i) => { if (toMin(t) <= min) nowI = i })
-  const now = phase !== 'live' ? undefined : show.acts[nowI]
+  const now = phase !== 'live' || show.lineup ? undefined : show.acts[nowI]
   const next = phase === 'ended' ? undefined : phase === 'soon' ? show.acts.find(([t]) => toMin(t) >= toMin(show.start)) : show.acts[nowI + 1]
   const playing = mount && (state === 1 || state === 3 || source?.type === 'fb')
   const badge = phase === 'ended' ? '已結束' : phase === 'soon' ? `${fmt(toMin(show.start), local)} 開始` : !source ? '等直播連結' : error !== undefined ? '無法嵌入' : playing ? '播放中' : started ? '等待訊號' : '直播時段'
@@ -88,12 +88,13 @@ export function Tile({ show, min, phase, started, focused, hidden, order, local,
             ))}
           </span>
         )}
+        {focused && <button className="x" onClick={onFocus}>縮回</button>}
         {onRemove && <button className="x" onClick={onRemove} aria-label={`移除 ${show.city}`}>移除</button>}
       </div>
       <p className="nownext">
         {now && <span className="now">{now[1]}</span>}
         {next && <span className="next">{fmt(toMin(next[0]), local)}{next[2] ? ' 左右' : ''} {next[1]}</span>}
-        {!now && !next && <span className="next">{show.lineup ?? show.title}</span>}
+        {!now && (show.lineup || !next) && <span className="next">{show.lineup ?? show.title}</span>}
       </p>
       {test !== null && <p className="debug">{key} state={state} err={String(error)} {title}</p>}
 

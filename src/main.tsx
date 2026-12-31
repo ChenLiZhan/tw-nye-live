@@ -99,7 +99,6 @@ function App() {
             local={local} test={TEST} onFocus={() => (focus === s.id ? setFocusId(null) : pick(s.id))}
             onRemove={added.some((a) => a.key === s.id) ? () => setAdded(added.filter((a) => a.key !== s.id)) : undefined} />
         ))}
-        {focus && view === 'wall' && <button className="back" onClick={() => setFocusId(null)}>回到全部畫面</button>}
       </main>
 
       <footer>
