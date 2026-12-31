@@ -2,6 +2,32 @@
 <html lang="zh-Hant">
   <head>
     <meta charset="utf-8" />
+    <script>
+      // 程式載不進來或一開始就當掉時，顯示說明和重新載入，不留一片黑。這段不能依賴其他檔案。
+      ;(function () {
+        var retried = /[?&]r=/.test(location.search)
+        function reload() {
+          var q = new URLSearchParams(location.search)
+          q.set('r', Date.now()) // 換網址才不會又拿到快取的舊頁面
+          location.replace(location.pathname + '?' + q + location.hash)
+        }
+        function check() {
+          var root = document.getElementById('root')
+          if (!root) return setTimeout(check, 200)
+          document.getElementById('fail').hidden = !!root.firstChild
+        }
+        addEventListener('error', function (e) {
+          var src = e.target && (e.target.src || e.target.href)
+          if (src && src.indexOf('/assets/') > 0 && !retried) return reload()
+          if (!src || src.indexOf('/assets/') > 0) setTimeout(check, 300)
+        }, true)
+        addEventListener('load', function () { setTimeout(check, 2000) })
+        setTimeout(check, 15000)
+        window.__reload = reload
+        window.__reset = function () { try { localStorage.removeItem('added') } catch (e) {} location.hash = ''; reload() }
+      })()
+    </script>
+    <style>body{color:#fff;background:#000}#fail{padding:48px 20px;font:16px/1.6 system-ui,sans-serif}#fail button{color:#fff;font:inherit;cursor:pointer;background:#1f3fe0;border:0;border-radius:3px;margin:16px 12px 0 0;padding:12px 20px}#fail button+button{background:#262626}#root:not(:empty)~#fail{display:none}</style>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <!-- YouTube embeds need a referrer to identify the page. -->
     <meta name="referrer" content="strict-origin-when-cross-origin" />
@@ -11,8 +37,13 @@
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path fill='%231f3fe0' d='M0 0h16v16H0z'/><path fill='white' d='M2 3h7v5H2zm9 0h3v2h-3zm0 3h3v2h-3zM2 10h3v3H2zm4 0h3v3H6zm5 0h3v3h-3z'/></svg>" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@400;700&display=swap" rel="stylesheet" />
-    <script type="module" crossorigin src="./assets/index-BysE2rmS.js"></script>
+    <script type="module" crossorigin src="./assets/index-B06lYj4e.js"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-BeA9hCBL.css">
   </head>
-  <body><div id="root"></div></body>
+  <body><div id="root"></div>
+    <div id="fail" hidden>
+      <p>頁面沒有載入成功。</p>
+      <button onclick="__reload()">重新載入</button><button onclick="__reset()">清掉自己加的直播再載入</button>
+    </div>
+    <noscript>這個頁面需要開啟 JavaScript。</noscript></body>
 </html>

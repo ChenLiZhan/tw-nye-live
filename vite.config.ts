@@ -11,4 +11,5 @@ const emitShows = {
 }
 
 // GitHub Pages 讀 main 的 /docs，所以建置結果直接進版本控制。
-export default defineConfig({ base: './', plugins: [react(), emitShows], build: { outDir: 'docs', emptyOutDir: true } })
+// 瀏覽器會快取舊的 index.html，它指向舊檔名，所以不清掉舊的 assets，否則更新後舊頁面會全黑。
+export default defineConfig({ base: './', plugins: [react(), emitShows], build: { outDir: 'docs', emptyOutDir: false } })

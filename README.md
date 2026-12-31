@@ -4,5 +4,5 @@
 
 - 節目、直播連結、演出時間都在 `src/shows.json`。改完執行 `npm run build` 再推上 main，開著的頁面約幾分鐘內會自己更新。
 - 時間是台灣時間，`24:05` 代表 1/1 00:05。演出項目第三個值是 `1` 代表推估時間。
-- 測試：`?at=21:15` 模擬台灣時間，`?test` 立刻載入所有播放器並顯示狀態，`?test=alt` 改用備用來源。
-- GitHub Pages 讀 main 的 `/docs`。
+- 測試：`?at=21:15` 模擬台灣時間，`?test` 立刻載入所有播放器並顯示狀態，`?test=alt` 改用備用來源。 `?fake` 換成模擬播放器並在頁尾列出呼叫紀錄，`?fake=stuck|dead|block|freeze` 模擬各種播不出來的情況。
+- GitHub Pages 讀 main 的 `/docs`。 舊的 `docs/assets` 要留著：快取裡的舊頁面還會用到，刪掉會變成全黑。

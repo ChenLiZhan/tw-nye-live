@@ -2,7 +2,7 @@ import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from 
 import { createRoot } from 'react-dom/client'
 import type { Added, Show } from './types'
 import { DAY0, MIDNIGHT, fmt, hasLocalZone, nowMin, toMin } from './time'
-import { parseLink, sourceKey } from './links'
+import { parseLink, sourceKey, sourceUrl } from './links'
 import { Tile, type Phase } from './Tile'
 import { Timetable } from './Timetable'
 import bundled from './shows.json'
@@ -16,7 +16,24 @@ const at = params.get('at')
 const SHIFT = at ? DAY0 + toMin(at) * 60e3 - Date.now() : 0
 const clockNow = () => Date.now() + SHIFT
 const LEAD = 5 // 開演前幾分鐘就先接上直播
-const load = (): Added[] => { try { return JSON.parse(localStorage.getItem('added') ?? '[]') } catch { return [] } }
+/** 讀回自己加的直播。看不懂的項目直接略過，不能讓壞資料弄垮整頁。 */
+function load(): Added[] {
+  try {
+    const list: unknown = JSON.parse(localStorage.getItem('added') ?? '[]')
+    return (Array.isArray(list) ? list : []).flatMap((a): Added[] => {
+      try {
+        const source = parseLink(sourceUrl(a.source))
+        const text = (v: unknown) => (typeof v === 'string' && v ? v : undefined)
+        return source && text(a.key) ? [{ key: a.key, showId: text(a.showId), name: text(a.name), source }] : []
+      } catch { return [] }
+    })
+  } catch { return [] }
+}
+const save = (added: Added[]) => { try { localStorage.setItem('added', JSON.stringify(added)) } catch { /* 存不了就只在這次有效 */ } }
+const hashId = () => { try { return decodeURIComponent(location.hash.slice(1)) || null } catch { return null } }
+// r 是重新載入時用來避開快取的，載入成功後就不留在網址上。
+params.delete('r')
+const search = params.toString() && `?${params}`
 
 function phaseOf(s: Show, min: number): Phase {
   // 官方時間常常拖延，結束後多留 20 分鐘。
@@ -43,7 +60,7 @@ function App() {
   const [sync, setSync] = useState('pending')
   const [now, setNow] = useState(clockNow)
   const [started, setStarted] = useState(false)
-  const [focusId, setFocusId] = useState<string | null>(decodeURIComponent(location.hash.slice(1)) || null)
+  const [focusId, setFocusId] = useState<string | null>(hashId)
   const [view, setView] = useState<'wall' | 'table'>('wall')
   const [local, setLocal] = useState(false)
   const [added, setAdded] = useState<Added[]>(load)
@@ -59,13 +76,13 @@ function App() {
   // 直播連結可能臨時更換，所以每 2 分鐘重讀一次，不用重新整理頁面。
   useEffect(() => {
     const get = () => fetch(`./shows.json?t=${Math.floor(Date.now() / 60e3)}`).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json() })
-      .then((d) => { setData((old) => (JSON.stringify(old) === JSON.stringify(d.shows) ? old : d.shows)); setSync('ok') }, (e) => setSync(String(e)))
+      .then((d) => { if (!Array.isArray(d.shows)) throw new Error('format'); setData((old) => (JSON.stringify(old) === JSON.stringify(d.shows) ? old : d.shows)); setSync('ok') }, (e) => setSync(String(e)))
     get()
     const a = setInterval(get, 120e3), b = setInterval(() => setNow(clockNow()), 1000)
     return () => { clearInterval(a); clearInterval(b) }
   }, [])
-  useEffect(() => localStorage.setItem('added', JSON.stringify(added)), [added])
-  useEffect(() => { history.replaceState(null, '', focusId ? `#${encodeURIComponent(focusId)}` : location.pathname + location.search) }, [focusId])
+  useEffect(() => save(added), [added])
+  useEffect(() => { history.replaceState(null, '', location.pathname + search + (focusId ? `#${encodeURIComponent(focusId)}` : '')) }, [focusId])
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !dialog.current?.open && !document.fullscreenElement) back() }
     addEventListener('keydown', k)
