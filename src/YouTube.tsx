@@ -84,7 +84,7 @@ export function YouTube({ id, visible, audible, volume, onVolume, onEvent }: { i
     if (!audible) return
     const t = setInterval(() => {
       const p = player.current
-      if (!p || !ready.current || state.current !== 1 || Date.now() - appliedAt.current < 1500) return
+      if (!p || !ready.current || state.current < 1 || state.current > 3 || Date.now() - appliedAt.current < 1500) return
       const old = live.current.volume
       const level = canSetLevel ? Math.round(p.getVolume()) : old.level
       const muted = p.isMuted()
