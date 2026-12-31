@@ -14,17 +14,17 @@ a { color: inherit; text-underline-offset: 3px; }
 a:hover { text-decoration-thickness: 2px; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
-header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; padding: 14px 20px 12px; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; padding: 10px 20px; }
 h1 { font-size: 20px; font-weight: 700; }
 .count { color: var(--dim); } .count b { color: var(--ink); font-weight: 700; }
-nav { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-left: auto; }
-nav button { color: var(--dim); padding: 2px 0; border-bottom: 2px solid transparent; }
-nav button:hover { color: var(--ink); }
-nav button[aria-pressed='true'] { color: var(--ink); border-color: var(--sung); }
+nav { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 -14px 0 auto; }
+nav button, .sources button { min-height: 40px; padding: 0 14px; border-radius: 3px; color: var(--dim); white-space: nowrap; }
+nav button:hover, .sources button:hover { background: var(--raise); color: var(--ink); }
+nav button[aria-pressed='true'], .sources button[aria-pressed='true'] { color: var(--ink); box-shadow: inset 0 -2px var(--sung); }
 .msg { padding: 0 20px 8px; }
 
 .start { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 4px 20px 18px; color: var(--dim); }
-.start button, .go { background: var(--blue); color: #fff; font-weight: 700; padding: 8px 18px; border-radius: 3px; }
+.start button, .go { background: var(--blue); color: #fff; font-weight: 700; min-height: 44px; padding: 0 24px; border-radius: 3px; }
 .start button:hover, .go:hover { background: #3a59f5; }
 
 /* YouTube 規定播放器至少 200x200，所以 16:9 的小畫面寬度不能小於 356px。 */
@@ -52,30 +52,31 @@ nav button[aria-pressed='true'] { color: var(--ink); border-color: var(--sung); 
 .cap .next { display: block; color: var(--dim); font-size: 13px; text-overflow: ellipsis; }
 .city { font-size: 20px; line-height: 1.35; flex: none; }
 .city:hover { text-decoration: underline; text-underline-offset: 3px; }
-.remove { margin-left: auto; color: var(--dim); font-size: 13px; text-decoration: underline; } .remove:hover { color: var(--ink); }
+.remove { margin-left: auto; min-height: 32px; padding: 0 12px; border-radius: 3px; background: var(--raise); color: var(--ink); font-size: 13px; } .remove:hover { background: var(--ink); color: #000; }
 .debug { font: 11px/1.4 monospace; color: var(--dim); overflow-wrap: anywhere; }
 .tile[data-phase='ended']:not(.focused) .poster img { filter: grayscale(1) brightness(.5); }
 
 /* 放大：同一個 DOM 節點換格子，iframe 不會重新載入。 */
-.wall.wall.has-focus:not(.table) { grid-template-columns: minmax(0, 1fr) 358px; gap: 18px 16px; }
+.wall.wall.has-focus:not(.table) { grid-template-columns: minmax(0, 1fr) 358px; gap: 36px 44px; }
+/* 放大時右邊的說明只留一行，影片和自己的說明才會看成一組。 */
+.wall.has-focus:not(.table) .tile:not(.focused) .next { display: none; }
+.wall.has-focus:not(.table) .tile:not(.focused) :is(.city, .cap b) { font-size: 17px; }
 .wall.has-focus:not(.table) .tile:not(.focused) { grid-column: 2; }
 .wall.has-focus:not(.table) .focused { grid-column: 1; grid-row: 1 / span var(--n); position: sticky; top: 0; max-height: 100vh; overflow: auto; scrollbar-width: none; margin: 0 -12px; padding: 0 12px; }
-.wall.has-focus:not(.table) .focused .screen { width: 100%; max-height: calc(100vh - 206px); }
-.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding: 4px 0; }
+.wall.has-focus:not(.table) .focused .screen { width: 100%; max-height: calc(100vh - 222px); }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; padding: 0 0 10px; }
 .bar h2 { font-size: 20px; font-weight: 700; line-height: 1.4; }
 .bar small { font-size: 14px; font-weight: 400; color: var(--dim); margin-left: 10px; }
-.sources { display: flex; gap: 14px; font-size: 14px; }
-.sources button { color: var(--dim); border-bottom: 2px solid transparent; } .sources button:hover { color: var(--ink); }
-.sources button[aria-pressed='true'] { color: var(--ink); border-color: var(--sung); }
-.back, .controls button { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; border-radius: 3px; white-space: nowrap; }
-.back { margin-left: -12px; font-weight: 700; }
+.sources { display: flex; flex-wrap: wrap; gap: 4px; }
+.back, .controls button { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 18px; border-radius: 3px; background: var(--raise); white-space: nowrap; }
+.back { font-weight: 700; }
 .back:hover, .controls button:hover { background: var(--ink); color: #000; }
 /* YouTube 規定播放器上面不能蓋東西，所以控制列放在影片正下方。 */
-.controls { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0; background: var(--bg); }
+.controls { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; background: var(--bg); }
 .controls p { color: var(--dim); font-size: 14px; }
-.controls .full { font-weight: 700; margin-right: -12px; margin-left: auto; }
-.volume { display: flex; align-items: center; gap: 10px; min-width: 0; margin-left: -12px; }
-.volume button { min-width: 108px; }
+.controls .full { font-weight: 700; margin-left: auto; }
+.volume { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.volume button { min-width: 122px; }
 .volume output { min-width: 28px; color: var(--dim); }
 .volume input { appearance: none; -webkit-appearance: none; width: 160px; min-width: 60px; height: 40px; background: none; cursor: pointer; }
 .volume input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--sung) var(--v), #6a6a6a var(--v)); }
@@ -95,7 +96,7 @@ body:has(.filled) { overflow: hidden; }
 .stage:fullscreen, .stage.filled { display: flex; flex-direction: column; background: #000; }
 .stage.filled { position: fixed; inset: 0; z-index: 50; padding-bottom: env(safe-area-inset-bottom); }
 .wall .stage:fullscreen .screen, .wall .stage.filled .screen { flex: 1; width: 100%; aspect-ratio: auto; max-height: none !important; min-height: 0; }
-.stage:fullscreen .controls, .stage.filled .controls { padding: 4px 24px; }
+.stage:fullscreen .controls, .stage.filled .controls { padding: 8px 24px; }
 
 /* 節目表 */
 .table { overflow: auto; margin: 0 20px 10px; position: relative; max-height: calc(100vh - 110px); scrollbar-width: thin; }
@@ -142,22 +143,22 @@ dialog label { display: grid; gap: 4px; font-size: 14px; }
 dialog input, dialog select { background: var(--bg); border: 1px solid #6a6a6a; border-radius: 3px; padding: 8px 10px; width: 100%; }
 dialog ::placeholder { color: #8a8a8a; }
 .acts { display: flex; justify-content: flex-end; gap: 8px; }
-.acts button[type='button'] { padding: 8px 14px; color: var(--dim); } .acts button[type='button']:hover { color: var(--ink); }
-dialog ul { list-style: none; padding: 0; font-size: 14px; } dialog li { display: flex; justify-content: space-between; padding: 3px 0; } dialog li button { text-decoration: underline; color: var(--dim); } dialog li button:hover { color: var(--ink); }
+.acts button[type='button'] { min-height: 44px; padding: 0 20px; border-radius: 3px; color: var(--dim); } .acts button[type='button']:hover { color: var(--ink); }
+dialog ul { list-style: none; padding: 0; font-size: 14px; } dialog li { display: flex; align-items: center; justify-content: space-between; padding: 3px 0; } dialog li button { min-height: 34px; padding: 0 12px; border-radius: 3px; background: #3d3d3d; } dialog li button:hover { background: var(--ink); color: #000; }
 dialog small { color: var(--dim); } .err { color: #ff9a90; font-size: 14px; }
 
 @media (max-width: 900px) {
   :root { --rail: 84px; }
-  header { padding: 12px 12px 10px; } nav { margin-left: 0; width: 100%; }
-  nav button { padding: 6px 0; }
+  header { padding: 12px 12px 6px; } nav { margin: 0 -10px; width: calc(100% + 20px); }
+  nav button { padding: 0 10px; }
   .start { padding: 2px 12px 16px; } .table { margin: 0 12px 10px; } footer { padding-left: 12px; padding-right: 12px; }
   .wall { padding: 0 0 24px; gap: 20px; } .cap { padding: 7px 12px 0; }
-  .wall.wall.has-focus:not(.table) { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .wall.wall.has-focus:not(.table) { grid-template-columns: minmax(0, 1fr); gap: 32px; }
   .wall.has-focus:not(.table) .tile:not(.focused) { grid-column: 1; }
   .wall.has-focus:not(.table) .focused { grid-row: auto; order: -1 !important; z-index: 4; background: var(--bg); max-height: none; overflow: visible; margin: 0; padding: 0; }
-  .bar, .controls { padding: 4px 12px; } .bar small { display: none; } .bar h2 { font-size: 17px; margin-left: auto; }
-  .stage.filled .controls { padding: 4px 16px; }
-  .volume { gap: 6px; } .volume button { min-width: 0; } .volume input { width: 110px; }
+  .bar { padding: 0 12px 8px; } .controls { padding: 8px 12px; } .bar small { display: none; } .bar h2 { font-size: 17px; margin-left: auto; }
+  .stage.filled .controls { padding: 8px 16px; }
+  .volume { gap: 10px; } .volume button { min-width: 0; } .volume input { width: 110px; }
   .focused .detail { padding: 8px 12px; max-height: 124px; overflow: auto; border-bottom: 1px solid var(--line); }
   .lyric b { font-size: 24px; }
 }
