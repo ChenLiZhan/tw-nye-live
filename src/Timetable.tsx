@@ -26,13 +26,14 @@ export function Timetable({ shows, min, local, focusId, onPick }: { shows: Show[
             <button className="rail" onClick={() => onPick(s.id)}>{s.city}</button>
             <div className="lane">
               {!s.lineup && first < (starts[0] ?? end) && <button className="act blank" style={{ left: x(first), width: x(starts[0] ?? end) - x(first) - 2 }} onClick={() => onPick(s.id)}>{s.title}</button>}
-              {s.lineup && <button className="act lineup" style={{ left: x(first), width: x(Math.min(TO, end)) - x(first) - 2 }} onClick={() => onPick(s.id)} title={s.lineup}>{s.lineup}<i>順序未公布</i></button>}
+              {s.lineup && <button className="act lineup" style={{ left: x(first), width: x(Math.min(TO, end)) - x(first) - 2 }} onClick={() => onPick(s.id)} title={s.lineup}><span>{s.lineup}<i>順序未公布</i></span></button>}
               {!s.lineup && s.acts.map((a, i) => {
                 const to = Math.min(TO, starts[i + 1] ?? end)
+                const w = Math.max(18, x(to) - x(starts[i]) - 2)
                 return (
-                  <button key={a[0] + a[1]} className="act" data-now={min >= starts[i] && min < to} data-past={min >= to} data-approx={!!a[2]}
-                    style={{ left: x(starts[i]), width: Math.max(18, x(to) - x(starts[i]) - 2) }}
-                    title={`${a[2] ? '約 ' : ''}${fmt(starts[i], local)} ${a[1]}`} onClick={() => onPick(s.id)}>{a[1]}</button>
+                  <button key={a[0] + a[1]} className="act" data-now={min >= starts[i] && min < to} data-past={min >= to} data-approx={!!a[2]} data-narrow={w < 40}
+                    style={{ left: x(starts[i]), width: w }}
+                    title={`${a[2] ? '約 ' : ''}${fmt(starts[i], local)} ${a[1]}`} onClick={() => onPick(s.id)}>{w < 40 ? a[1].slice(0, 2) : a[1]}</button>
                 )
               })}
             </div>

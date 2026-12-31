@@ -89,6 +89,12 @@ main.table .detail { display: none; }
 .act[data-past='true'] { opacity: .45; }
 .act[data-now='true'] { background: var(--amber); color: #1b1200; font-weight: 700; }
 .act.blank, .act.lineup { background: none; outline: 1px dashed #414951; outline-offset: -1px; color: var(--dim); white-space: nowrap; text-overflow: ellipsis; }
+.act.lineup { overflow: clip; }
+.act.lineup span { position: sticky; left: calc(var(--rail) + 8px); }
+.act[data-approx='true'] { border-left: 2px dashed #6b757e; }
+.act[data-narrow='true'] { padding: 0; font-size: 11px; text-align: center; white-space: nowrap; }
+.legend { margin: -8px 16px 16px; color: var(--dim); font-size: 13px; }
+.table:has(~ main .focused) { padding-bottom: 300px; }
 .act.lineup i { font-style: normal; font-size: 12px; margin-left: 12px; opacity: .8; }
 .nowline { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--red); z-index: 2; pointer-events: none; }
 

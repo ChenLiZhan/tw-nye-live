@@ -92,6 +92,7 @@ function App() {
       )}
 
       {view === 'table' && <Timetable shows={shows.filter((s) => s.start !== '00:00')} min={min} local={local} focusId={focus} onPick={pick} />}
+      {view === 'table' && <p className="legend">左緣有虛線的演出時間是推估，現場可能提早或延後。點任何一格就放大那一場。</p>}
 
       <main className={`wall ${focus ? 'has-focus' : ''} ${view}`} style={{ ['--n' as string]: shows.length }}>
         {shows.map((s) => (
