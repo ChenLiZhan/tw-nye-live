@@ -169,7 +169,7 @@ export function Tile({ show, min, phase, started, focused, hidden, order, local,
       {test !== null && <p className="debug">{key} state={state} err={String(error)} {title}</p>}
       {focused && (
         <div className="detail">
-          <p className="lyric">{now && <b className="sung" style={sung}>{now[1]}</b>}{status && <span>{status}</span>}{next && <span>{at(next)} {next[1]}</span>}</p>
+          <p className="lyric">{now && <b className="sung" style={sung}>{now[1]}</b>}{status && <span>{status}</span>}{next && phase === 'live' && <span>{at(next)} {next[1]}</span>}</p>
           {show.lineup && <p>{show.lineup}</p>}
           <ol>{show.acts.map((a, i) => (
             <li key={a[0] + a[1]} data-now={!!now && i === nowI} data-past={i < nowI}><time>{at(a)}</time>{a[1]}</li>

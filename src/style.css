@@ -59,7 +59,7 @@ nav button[aria-pressed='true'] { color: var(--ink); border-color: var(--sung); 
 /* 放大：同一個 DOM 節點換格子，iframe 不會重新載入。 */
 .wall.wall.has-focus:not(.table) { grid-template-columns: minmax(0, 1fr) 358px; gap: 18px 16px; }
 .wall.has-focus:not(.table) .tile:not(.focused) { grid-column: 2; }
-.wall.has-focus:not(.table) .focused { grid-column: 1; grid-row: 1 / span var(--n); position: sticky; top: 0; max-height: 100vh; overflow: auto; scrollbar-width: none; }
+.wall.has-focus:not(.table) .focused { grid-column: 1; grid-row: 1 / span var(--n); position: sticky; top: 0; max-height: 100vh; overflow: auto; scrollbar-width: none; margin: 0 -12px; padding: 0 12px; }
 .wall.has-focus:not(.table) .focused .screen { width: 100%; max-height: calc(100vh - 206px); }
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding: 4px 0; }
 .bar h2 { font-size: 20px; font-weight: 700; line-height: 1.4; }
@@ -75,7 +75,7 @@ nav button[aria-pressed='true'] { color: var(--ink); border-color: var(--sung); 
 .controls p { color: var(--dim); font-size: 14px; }
 .controls .full { font-weight: 700; margin-right: -12px; margin-left: auto; }
 .volume { display: flex; align-items: center; gap: 10px; min-width: 0; margin-left: -12px; }
-.volume button { min-width: 92px; }
+.volume button { min-width: 108px; }
 .volume output { min-width: 28px; color: var(--dim); }
 .volume input { appearance: none; -webkit-appearance: none; width: 160px; min-width: 60px; height: 40px; background: none; cursor: pointer; }
 .volume input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--sung) var(--v), #6a6a6a var(--v)); }
@@ -154,7 +154,7 @@ dialog small { color: var(--dim); } .err { color: #ff9a90; font-size: 14px; }
   .wall { padding: 0 0 24px; gap: 20px; } .cap { padding: 7px 12px 0; }
   .wall.wall.has-focus:not(.table) { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .wall.has-focus:not(.table) .tile:not(.focused) { grid-column: 1; }
-  .wall.has-focus:not(.table) .focused { grid-row: auto; order: -1 !important; z-index: 4; background: var(--bg); max-height: none; overflow: visible; }
+  .wall.has-focus:not(.table) .focused { grid-row: auto; order: -1 !important; z-index: 4; background: var(--bg); max-height: none; overflow: visible; margin: 0; padding: 0; }
   .bar, .controls { padding: 4px 12px; } .bar small { display: none; } .bar h2 { font-size: 17px; margin-left: auto; }
   .stage.filled .controls { padding: 4px 16px; }
   .volume { gap: 6px; } .volume button { min-width: 0; } .volume input { width: 110px; }
